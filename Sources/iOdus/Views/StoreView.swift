@@ -246,7 +246,7 @@ struct StoreItemView: View {
                         .frame(maxWidth: 980 * s, alignment: .leading)
                 }
                 if let features = details?.features, !features.isEmpty {
-                    HStack(spacing: 8 * s) {
+                    Color.clear.frame(height: 28 * s).overlay(alignment: .leading) { HStack(spacing: 8 * s) {
                         ForEach(features, id: \.self) { feature in
                             Text(feature)
                                 .font(.system(size: 14 * s, weight: .semibold))
@@ -254,7 +254,7 @@ struct StoreItemView: View {
                                 .padding(.vertical, 5 * s)
                                 .background(.white.opacity(0.12), in: Capsule())
                         }
-                    }
+                    } }
                 }
                 HStack(spacing: 12 * s) {
                     Image(systemName: "safari")
@@ -273,7 +273,11 @@ struct StoreItemView: View {
                     .font(.system(size: 16 * s))
                     .foregroundStyle(Theme.textSecondary)
                 if !media.isEmpty {
-                    mediaStrip(media, s)
+                    // The strip is wider than the window. An overlay keeps it out of
+                    // the layout, so the page keeps the width of the window.
+                    Color.clear
+                        .frame(height: 150 * s)
+                        .overlay(alignment: .leading) { mediaStrip(media, s) }
                         .padding(.top, 10 * s)
                 }
             }
