@@ -308,7 +308,7 @@ struct StoreItemView: View {
         let side = Theme.sidePadding * s
         let focused = model.storeItemIndex - 1
         return ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
+            SnapshotScroll(axis: .horizontal, margin: side) {
                 HStack(spacing: gap) {
                     ForEach(Array(media.enumerated()), id: \.offset) { i, entry in
                         RemoteImage(url: entry.picture.map { ImageStore.sized($0, width: 480) }) {
