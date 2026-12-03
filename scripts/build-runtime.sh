@@ -139,7 +139,7 @@ configure_and_build() {
   # The d3d12.dll layer for D3DMetal 4 (Highball, GPL-3.0), for
   # make-d3dmetal4-runtime.sh. Wine loads it as a builtin, so it gets the marker.
   x86_64-w64-mingw32-gcc -shared -O2 -Wall -static-libgcc -o "$OUT/highball-d3d12-shim.dll" \
-    "$COMPAT/highball-d3d12-shim.c" "$COMPAT/dxil_shadingrate.c" "$COMPAT/highball-d3d12-shim.def"
+    "$COMPAT/highball-d3d12-shim.c" "$COMPAT/dxil_shadingrate.c" "$COMPAT/highball-d3d12-shim.def" -lntdll
   $X86 "$BUILD/tools/winebuild/winebuild" --builtin "$OUT/highball-d3d12-shim.dll"
   # The PlayFab save proxy (Xodus Nexus, MIT). iodus-wine-launch puts it in front
   # of a game's PlayFabGameSave.dll; it is never copied into a prefix.
