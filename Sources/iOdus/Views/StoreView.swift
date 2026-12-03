@@ -133,7 +133,6 @@ struct StoreView: View {
                 // scroll to the top: no row is left cut under the search box.
                 .contentMargins(.bottom, max(160 * s, pageHeight - rowHeight), for: .scrollContent)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { pageHeight = $0 }
-                .padding(.top, -30 * s)
                 // Fixed-size fades, so that they keep their size in a large window: a
                 // short one under the search box, and one that ends above the button
                 // hints, so that the hints never cover the art.
@@ -145,6 +144,8 @@ struct StoreView: View {
                         .frame(height: 40 * s)
                     Color.clear.frame(height: 110 * s)
                 })
+                // Into the space above, so that the fade sits there and not on the first heading.
+                .padding(.top, -30 * s)
                 // From edge to edge of the window, so that the rows are not cut at the side
                 // padding. After the mask: a mask outside the padding would cut them again.
                 .padding(.horizontal, -Theme.sidePadding * s)
