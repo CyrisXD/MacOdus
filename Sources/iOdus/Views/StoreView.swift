@@ -128,11 +128,12 @@ struct StoreView: View {
                             .padding(.top, 30 * s)
                             .id(r)
                         }
+                        // Room below the last row, so that every row, the last one too, can
+                        // scroll to the top: no row is left cut under the search box. Not a
+                        // content margin: on macOS that also takes the clicks below the first row.
+                        Color.clear.frame(height: max(160 * s, pageHeight - rowHeight))
                     }
                 }
-                // Room below the last row, so that every row, the last one too, can
-                // scroll to the top: no row is left cut under the search box.
-                .contentMargins(.bottom, max(160 * s, pageHeight - rowHeight), for: .scrollContent)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { pageHeight = $0 }
                 // Fixed-size fades, so that they keep their size in a large window: a
                 // short one under the search box, and one that ends above the button
