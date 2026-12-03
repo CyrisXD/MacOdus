@@ -173,7 +173,12 @@ final class AppModel: ObservableObject {
     @Published var storeResults: [StoreItem] = []
     @Published var storeSearchState: LoadState = .idle
     @Published var storeResultIndex = 0
+    /// The focus on a Store page: 0 is the xbox.com button, 1 and up the media strip.
     @Published var storeItemIndex = 0
+    /// The details of each Store page, by product ID.
+    @Published var storeDetails: [String: StoreDetails] = [:]
+    /// The media item that the full-screen viewer shows, or nil.
+    @Published var storeMedia: Int?
     var storeItems: [String: StoreItem] = [:]
     var storeLoadedAt: Date?
     var storeSearchTask: Task<Void, Never>?
@@ -1015,7 +1020,7 @@ final class AppModel: ObservableObject {
         case .settings: moveSettings(direction)
         case .friends: moveFriends(direction)
         case .store: moveStore(direction)
-        case .storeItem: break
+        case .storeItem: moveStoreItem(direction)
         case .achievements: moveAchievements(direction)
         case .messages: moveMessages(direction)
         case .conversation: break
@@ -1130,7 +1135,7 @@ final class AppModel: ObservableObject {
         case .store:
             confirmStore()
         case .storeItem(let id):
-            openOnXbox(id)
+            confirmStoreItem(id)
         case .achievements:
             break
         case .messages:
@@ -1192,6 +1197,11 @@ final class AppModel: ObservableObject {
         // Settings: B in the rows goes back to the category list first.
         if screen == .settings, settingsFocus == .rows {
             settingsFocus = .categories
+            return
+        }
+        // B in the media viewer closes it, not the Store page.
+        if storeMedia != nil {
+            storeMedia = nil
             return
         }
         guard stack.count > 1 else { return }

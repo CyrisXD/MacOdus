@@ -215,7 +215,10 @@ enum Snapshot {
                 model.runtimeIndex = 0
             }
         case "storeitem":
-            model.stack = [.home, .store, .storeItem(model.storeRows[1].items[0].id)]
+            let id = model.storeRows[1].items[0].id
+            model.storeDetails[id] = MockLibrary.storeDetails
+            model.stack = [.home, .store, .storeItem(id)]
+            model.storeItemIndex = 2
         default: break
         }
         if screen == "performancepanel" {

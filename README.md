@@ -249,8 +249,11 @@ The Xbox runtime keeps the cloud saves of a game in the prefix of its runtime:
   first, then favorites. A opens a profile card. Messages shows the Xbox inbox;
   A opens a conversation, and you can write and send messages.
 - **Store:** public lists without sign-in. A game in your library opens its game
-  page. Other games open a Store page with a link to xbox.com, because iOdus
-  cannot buy games.
+  page. Other games open a Store page with the description, genres, release
+  year, age rating, user rating, and features, and a strip with the trailer and
+  the screenshots. A on the trailer plays it, and A on a screenshot shows it
+  full screen; left and right change the picture, and B closes it. The page
+  links to xbox.com, because iOdus cannot buy games.
 
 ## Cloud streaming
 
