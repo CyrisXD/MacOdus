@@ -1425,12 +1425,6 @@ final class AppModel: ObservableObject {
             case .downloading: openDownloads(focus: game.id)
             case .installed: playOrStop(game)
             }
-        case .manage:
-            if case .installed = game.installState, let path = downloads.installs[game.id]?.path {
-                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-            } else {
-                showToast("Manage game comes later.")
-            }
         case .achievements:
             openAchievements(game)
         case .saves:
@@ -1492,8 +1486,6 @@ final class AppModel: ObservableObject {
         // A game that only a publisher launcher can install has no Install button.
         var actions: [DetailAction] = game.launcher != nil && game.installState == .notInstalled ? [] : [.primary]
         if isCloudGame(game) { actions.append(.stream) }
-        // An installed game has Show in Finder and Uninstall in Game settings.
-        if game.installState != .installed { actions.append(.manage) }
         actions.append(.achievements)
         if game.installState == .installed { actions.append(.gameSettings) }
         if hasSaveBackups(game) { actions.append(.saves) }
@@ -1733,7 +1725,7 @@ final class AppModel: ObservableObject {
 }
 
 enum DetailAction: Int, CaseIterable {
-    case primary, manage, achievements, stream
+    case primary, achievements, stream
     case gameSettings   // Only for an installed game
     case uninstall      // Only for an installed game
     case saves          // Only when the title has save backups; always the last button
@@ -1750,7 +1742,6 @@ enum DetailAction: Int, CaseIterable {
             case .notInstalled: return "Install"
             case .downloading: return "View download"
             }
-        case .manage: return game.installState == .installed ? "Show in Finder" : "Manage game"
         case .achievements: return "Achievements"
         case .stream: return "Stream"
         case .gameSettings: return "Game settings"
@@ -1771,7 +1762,6 @@ enum DetailAction: Int, CaseIterable {
             case .notInstalled: return "arrow.down.to.line"
             case .downloading: return "arrow.down.circle"
             }
-        case .manage: return game.installState == .installed ? "folder" : "ellipsis"
         case .achievements: return "trophy.fill"
         case .stream: return "cloud.fill"
         case .gameSettings: return "slider.horizontal.3"
