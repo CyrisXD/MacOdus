@@ -198,4 +198,9 @@ final class D3DMetal4RuntimeTests: XCTestCase {
         XCTAssertFalse(try runtime.updateD3D12Layer())
         XCTAssertEqual(try String(contentsOf: runtime.d3d12LayerTarget, encoding: .utf8), "OLD LAYER")
     }
+
+    func testForzaHorizon6NeedsTheVCRuntimeInEveryEdition() {
+        for id in ["9nr1r1xwlcnb", "9N431PX143P8", "9N4XW3N02MNJ"] { XCTAssertTrue(GameCompat.needsVCRuntime(id), id) }
+        XCTAssertFalse(GameCompat.needsVCRuntime("9PJGM0T0827V"), "DIRT 5")
+    }
 }
