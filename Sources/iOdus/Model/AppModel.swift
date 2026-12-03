@@ -628,13 +628,30 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// The gamerpic comes at 1080 px and shows at about 70. Shrunk once here with
+    /// good resampling, so the small circle is not jagged.
+    private static func avatarSized(_ image: NSImage, pixels: Int = 256) -> NSImage {
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return image }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        NSGraphicsContext.current?.imageInterpolation = .high
+        image.draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
+        NSGraphicsContext.restoreGraphicsState()
+        let small = NSImage(size: NSSize(width: pixels, height: pixels))
+        small.addRepresentation(rep)
+        return small
+    }
+
     private func loadProfile(_ cli: XodusCLI) async {
         guard let profile = try? await cli.profile() else { return }
         gamertag = profile.gamertag
         if let dataURL = profile.gamerpicDataUrl,
            let comma = dataURL.firstIndex(of: ","),
            let data = Data(base64Encoded: String(dataURL[dataURL.index(after: comma)...])) {
-            gamerpic = NSImage(data: data)
+            gamerpic = NSImage(data: data).map { Self.avatarSized($0) }
         }
         // The gamerscore comes from the people profile, not from `profile`.
         if !accountName.isEmpty, let me = try? await cli.playerProfile(account: accountName) {
