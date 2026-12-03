@@ -178,6 +178,22 @@ final class D3DMetal4RuntimeTests: XCTestCase {
         XCTAssertFalse(try runtime.updateD3D12Layer(), "The same layer is not copied again")
     }
 
+    func testANewLayerAlsoReplacesTheCopyInThePrefix() throws {
+        // Wine copies the layer into the prefix's system32 and loads that copy.
+        let runtime = try makeLayerRuntime(environment: layerEnvironment, installed: "OLD LAYER", app: "NEW LAYER")
+        try FileManager.default.createDirectory(at: runtime.d3d12LayerPrefixCopy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("OLD LAYER".utf8).write(to: runtime.d3d12LayerPrefixCopy)
+        XCTAssertTrue(try runtime.updateD3D12Layer())
+        XCTAssertEqual(try String(contentsOf: runtime.d3d12LayerPrefixCopy, encoding: .utf8), "NEW LAYER")
+        XCTAssertFalse(try runtime.updateD3D12Layer())
+    }
+
+    func testAPrefixWithoutACopyGetsNone() throws {
+        let runtime = try makeLayerRuntime(environment: layerEnvironment, installed: "OLD LAYER", app: "NEW LAYER")
+        XCTAssertTrue(try runtime.updateD3D12Layer())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: runtime.d3d12LayerPrefixCopy.path))
+    }
+
     func testTheLayerStaysWhenItIsTheSame() throws {
         let runtime = try makeLayerRuntime(environment: layerEnvironment, installed: "LAYER", app: "LAYER")
         let before = try FileManager.default.attributesOfItem(atPath: runtime.d3d12LayerTarget.path)[.modificationDate] as? Date
