@@ -42,7 +42,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <winternl.h>
 #include "dxil_shadingrate.h"
+#include "exception_chain.h"
 
 static HMODULE real_dll;
 static HINSTANCE self;
@@ -484,6 +486,40 @@ static BOOL fix_unused_blend(D3D12_BLEND_DESC *b, UINT targets, DXGI_FORMAT targ
     return TRUE;
 }
 
+// ---- dual-source blending with a pixel shader that is not dual-source (from MacGameFix) -----------
+// With render target 0 blending on a SRC1 factor D3DMetal forces dual-source blending, and the shader converter
+// refuses unless the pixel shader writes exactly SV_Target0 and SV_Target1 ("Failed to compile fragment
+// function", the pipeline no-op). Such a pipeline would draw nothing, so its SRC1 factors become the
+// single-source ones (SRC1_COLOR -> SRC_COLOR, ...) and it draws with an approximate blend instead.
+// MacGameFix keeps this off in its FH6 build; in iOdus it is on, HB_TSSHIM_DUALSRC_FIX=0 turns it off.
+static int keep_dualsrc;
+static D3D12_BLEND single_src(D3D12_BLEND b)
+{
+    switch (b) {
+    case D3D12_BLEND_SRC1_COLOR: return D3D12_BLEND_SRC_COLOR;
+    case D3D12_BLEND_INV_SRC1_COLOR: return D3D12_BLEND_INV_SRC_COLOR;
+    case D3D12_BLEND_SRC1_ALPHA: return D3D12_BLEND_SRC_ALPHA;
+    case D3D12_BLEND_INV_SRC1_ALPHA: return D3D12_BLEND_INV_SRC_ALPHA;
+    default: return b;
+    }
+}
+static BOOL fix_dual_source(D3D12_BLEND_DESC *b, D3D12_SHADER_BYTECODE ps)
+{
+    D3D12_RENDER_TARGET_BLEND_DESC *t = &b->RenderTarget[0]; int mask, i;
+    if (keep_dualsrc || !t->BlendEnable) return FALSE;
+    if (!is_src1(t->SrcBlend) && !is_src1(t->DestBlend) && !is_src1(t->SrcBlendAlpha) && !is_src1(t->DestBlendAlpha)) return FALSE;
+    mask = ps.pShaderBytecode ? dxil_ps_target_mask(ps.pShaderBytecode, ps.BytecodeLength) : -1;
+    if (mask < 0 || mask == 3) return FALSE;   // unreadable, or really dual-source
+    for (i = 0; i < (b->IndependentBlendEnable ? 8 : 1); i++) {
+        D3D12_RENDER_TARGET_BLEND_DESC *r = &b->RenderTarget[i];
+        if (i && !is_src1(r->SrcBlend) && !is_src1(r->DestBlend) && !is_src1(r->SrcBlendAlpha) && !is_src1(r->DestBlendAlpha)) continue;
+        r->SrcBlend = single_src(r->SrcBlend); r->DestBlend = single_src(r->DestBlend);
+        r->SrcBlendAlpha = single_src(r->SrcBlendAlpha); r->DestBlendAlpha = single_src(r->DestBlendAlpha);
+    }
+    { static LONG n; LONG k = InterlockedIncrement(&n); if (k <= 3 || !(k % 100)) LOG("dual-source blend of a pixel shader writing targets %x made single-source (%ld so far)", mask, (long)k); }
+    return TRUE;
+}
+
 // What a graphics pipeline description goes to D3DMetal with: appended offsets written out, the pixel shader
 // fixed and an unused blend switched off, each only where needed. *ps is the shader copy, freed by the caller.
 static const D3D12_GRAPHICS_PIPELINE_STATE_DESC *fix_graphics_desc(const D3D12_GRAPHICS_PIPELINE_STATE_DESC *d, D3D12_GRAPHICS_PIPELINE_STATE_DESC *copy,
@@ -495,6 +531,7 @@ static const D3D12_GRAPHICS_PIPELINE_STATE_DESC *fix_graphics_desc(const D3D12_G
     layout = resolve_append_offsets(&d->InputLayout, elems);
     shader = fix_shadingrate(&d->PS, ps);
     blend = d->BlendState; blended = fix_unused_blend(&blend, d->NumRenderTargets, d->RTVFormats[0]);
+    blended |= fix_dual_source(&blend, d->PS);
     if (!layout && !shader && !blended) return d;
     *copy = *d;
     if (layout) copy->InputLayout.pInputElementDescs = elems;
@@ -540,7 +577,7 @@ static SIZE_T stream_inner_size(UINT type, SIZE_T *inner_align)
 static BOOL rewrite_stream(const D3D12_PIPELINE_STATE_STREAM_DESC *in, D3D12_PIPELINE_STATE_STREAM_DESC *out, void **copy, void **ps_copy, D3D12_INPUT_ELEMENT_DESC *elems)
 {
     const UINT8 *s; SIZE_T o = 0, layout_at = 0, ps_at = 0, blend_at = 0, formats_at = 0;
-    D3D12_INPUT_LAYOUT_DESC layout; D3D12_SHADER_BYTECODE ps; D3D12_BLEND_DESC blend;
+    D3D12_INPUT_LAYOUT_DESC layout; D3D12_SHADER_BYTECODE ps = { 0 }; D3D12_BLEND_DESC blend;
     struct D3D12_RT_FORMAT_ARRAY formats = { { 0 }, 0 };   // no RENDER_TARGET_FORMATS subobject: no render targets
     BOOL new_layout = FALSE, new_ps = FALSE, new_blend = FALSE; UINT8 *buf;
     *copy = *ps_copy = NULL;
@@ -559,9 +596,14 @@ static BOOL rewrite_stream(const D3D12_PIPELINE_STATE_STREAM_DESC *in, D3D12_PIP
         o = (at + size + sizeof(void *) - 1) & ~(sizeof(void *) - 1);
     }
     if (layout_at) { memcpy(&layout, s + layout_at, sizeof layout); new_layout = resolve_append_offsets(&layout, elems); }
-    if (ps_at) { memcpy(&ps, s + ps_at, sizeof ps); new_ps = fix_shadingrate(&ps, ps_copy); }
+    if (ps_at) memcpy(&ps, s + ps_at, sizeof ps);
     if (formats_at) memcpy(&formats, s + formats_at, sizeof formats);
-    if (blend_at) { memcpy(&blend, s + blend_at, sizeof blend); new_blend = fix_unused_blend(&blend, formats.NumRenderTargets, formats.RTFormats[0]); }
+    if (blend_at) {
+        memcpy(&blend, s + blend_at, sizeof blend);
+        new_blend = fix_unused_blend(&blend, formats.NumRenderTargets, formats.RTFormats[0]);
+        new_blend |= fix_dual_source(&blend, ps);
+    }
+    if (ps_at) new_ps = fix_shadingrate(&ps, ps_copy);
     if (!new_layout && !new_ps && !new_blend) return FALSE;
     if (!(buf = malloc(in->SizeInBytes))) { free(*ps_copy); *ps_copy = NULL; return FALSE; }
     memcpy(buf, s, in->SizeInBytes);
@@ -865,11 +907,27 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         { char v[8]; keep_append_offsets = GetEnvironmentVariableA("HB_TSSHIM_APPEND_OFFSETS", v, sizeof v) == 1 && v[0] == '0'; }
         { char v[8]; keep_shadingrate = GetEnvironmentVariableA("HB_TSSHIM_SHADINGRATE", v, sizeof v) == 1 && v[0] == '0'; }
         { char v[8]; keep_unused_blend = GetEnvironmentVariableA("HB_TSSHIM_UNUSED_BLEND", v, sizeof v) == 1 && v[0] == '0'; }
+        { char v[8]; keep_dualsrc = GetEnvironmentVariableA("HB_TSSHIM_DUALSRC_FIX", v, sizeof v) == 1 && v[0] == '0'; }
         if (!load_real()) return FALSE;
         RESOLVE(D3D12CoreCreateLayeredDevice); RESOLVE(D3D12CoreGetLayeredDeviceSize); RESOLVE(D3D12CoreRegisterLayers);
         RESOLVE(D3D12CreateRootSignatureDeserializer); RESOLVE(D3D12CreateVersionedRootSignatureDeserializer);
         RESOLVE(D3D12EnableExperimentalFeatures); RESOLVE(D3D12GetDebugInterface); RESOLVE(D3D12SerializeRootSignature);
         RESOLVE(D3D12SerializeVersionedRootSignature); RESOLVE(GetBehaviorValue);
+        // Forza Horizon 6's exception chain (exception_chain.h), once nothing above can make this DLL fail to
+        // load: ntdll.dll then calls into it for good, so it is pinned first. One line about it, and the game's
+        // build, goes to C:\windows\temp\iodus-exception-chain.txt.
+        {
+            HMODULE pinned; const char *why = "this DLL could not be pinned"; FILE *f;
+            IMAGE_NT_HEADERS *exe = RtlImageNtHeader(GetModuleHandleW(NULL));
+            if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)(void *)DllMain, &pinned))
+                chain_install(&why);
+            if ((f = fopen("C:\\windows\\temp\\iodus-exception-chain.txt", "w"))) {
+                fprintf(f, "exception chain: %s; game build %08lx size %08lx checksum %08lx\n", why,
+                        exe ? (unsigned long)exe->FileHeader.TimeDateStamp : 0, exe ? (unsigned long)exe->OptionalHeader.SizeOfImage : 0,
+                        exe ? (unsigned long)exe->OptionalHeader.CheckSum : 0);
+                fclose(f);
+            }
+        }
         LOG("loaded in front of the real d3d12.dll");
     }
     return TRUE;
