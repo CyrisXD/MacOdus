@@ -26,7 +26,7 @@ final class SettingsMenuTests: XCTestCase {
         XCTAssertNil(model.focusedSettingsRow)
         model.move(.down)
         XCTAssertEqual(model.settingsCategory, SettingsCategory.games.rawValue)
-        XCTAssertEqual(model.settingsRows, [.installFolder, .rescan])
+        XCTAssertEqual(model.settingsRows, [.installFolder, .downloadLimit, .rescan])
         model.move(.up); model.move(.up)
         XCTAssertEqual(model.settingsCategory, 0, "The list stops at the top")
         for _ in 0..<10 { model.move(.down) }
@@ -39,6 +39,8 @@ final class SettingsMenuTests: XCTestCase {
         model.confirm()                         // A on the category
         XCTAssertEqual(model.settingsFocus, .rows)
         XCTAssertEqual(model.focusedSettingsRow, .installFolder)
+        model.move(.down)
+        XCTAssertEqual(model.focusedSettingsRow, .downloadLimit)
         model.move(.down)
         XCTAssertEqual(model.focusedSettingsRow, .rescan)
         model.move(.down)
@@ -92,5 +94,14 @@ final class SettingsMenuTests: XCTestCase {
         XCTAssertEqual(SettingsCategory.updates.rows, [.appUpdate, .releaseNotes, .updates, .prereleases])
         let model = model()
         XCTAssertTrue(model.releasePageURL.hasPrefix("https://github.com/burghr/iOdus/releases"))
+    }
+
+    func testDownloadLimitCyclesThroughTheStepsAndBackToNoLimit() {
+        var kib = 0, seen: [Int] = []
+        repeat { kib = AppSettings.nextDownloadLimit(after: kib); seen.append(kib) } while kib != 0
+        XCTAssertEqual(seen, [2, 5, 10, 20, 50, 100].map { $0 * 1024 } + [0])
+        XCTAssertEqual(AppSettings.nextDownloadLimit(after: 3 * 1024), 5 * 1024, "An odd value goes to the next step")
+        XCTAssertEqual(AppSettings.downloadLimitText(0), "No limit")
+        XCTAssertEqual(AppSettings.downloadLimitText(10 * 1024), "10 MB/s")
     }
 }
