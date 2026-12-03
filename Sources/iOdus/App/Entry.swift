@@ -157,6 +157,13 @@ enum Snapshot {
             model.settingsCategory = SettingsCategory.display.rawValue
             model.settingsFocus = .rows
             model.settingsIndex = 0
+        case "signout":
+            model.stack = [.home, .settings]
+            model.settingsFocus = .rows
+            var prompt = InstallPrompt(game: Game(id: "", title: "Sign out", publisher: ""))
+            prompt.stage = .signOut
+            prompt.focus = 1
+            model.installPrompt = prompt
         case "settings-updates":
             model.stack = [.home, .settings]
             model.settingsCategory = SettingsCategory.updates.rawValue

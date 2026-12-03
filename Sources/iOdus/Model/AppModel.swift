@@ -64,6 +64,7 @@ struct InstallPrompt: Equatable {
         case deleteBackup(SaveBackup)                   // 0 = Delete, 1 = Cancel
         case uninstall(path: String, bytes: Int64?)     // 0 = Uninstall, 1 = Cancel
         case offlinePC(changes: String?)                // Not a game: 0 = Make offline PC, 1 = Cancel
+        case signOut                                    // Not a game: 0 = Sign out, 1 = Cancel
     }
 
     /// 0 = Install, 1 = Cancel; for a save conflict 0 = cloud, 1 = Mac, 2 = Cancel.
@@ -673,7 +674,7 @@ final class AppModel: ObservableObject {
     // MARK: - Settings
 
     private func signOut() {
-        guard let cli else { return }
+        guard cli != nil else { return }
         if playState != .idle {
             showToast("Stop the game before you sign out.")
             return
@@ -682,6 +683,14 @@ final class AppModel: ObservableObject {
             showToast("Stop the download before you sign out.")
             return
         }
+        var prompt = InstallPrompt(game: Game(id: "", title: "Sign out", publisher: ""))
+        prompt.stage = .signOut
+        prompt.focus = 1    // Cancel is the default
+        installPrompt = prompt
+    }
+
+    private func confirmSignOut() {
+        guard let cli else { return }
         Task {
             do {
                 try await cli.logout()
@@ -984,6 +993,10 @@ final class AppModel: ObservableObject {
         case .offlinePC:
             installPrompt = nil
             if prompt.focus == 0 { makeOfflinePC() }
+            return
+        case .signOut:
+            installPrompt = nil
+            if prompt.focus == 0 { confirmSignOut() }
             return
         default: break
         }
