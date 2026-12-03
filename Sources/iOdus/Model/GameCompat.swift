@@ -47,6 +47,12 @@ enum GameCompat {
 
     static let d3dmetal4Runtime = RuntimeDownload.crossoverD3DMetal4.id
 
+    /// Games that need Microsoft's VC++ runtime: Wine's concrt140 has no
+    /// _Concurrent_queue_iterator_base_v4, and Forza Horizon 6 stops at its first use.
+    static let vcRuntime: Set<String> = ["9NR1R1XWLCNB", "9N431PX143P8", "9N4XW3N02MNJ"]
+
+    static func needsVCRuntime(_ productId: String) -> Bool { vcRuntime.contains(productId.uppercased()) }
+
     static func requiredRuntime(for productId: String) -> String? {
         requiredRuntime[productId.uppercased()]
     }
