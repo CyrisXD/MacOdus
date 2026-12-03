@@ -325,9 +325,11 @@ private struct DragToScroll: ViewModifier {
     }
 }
 
-struct FocusScroll<Content: View>: View {
+struct FocusScroll<ID: Hashable, Content: View>: View {
     @Environment(\.snapshotMode) private var snapshotMode
-    let focus: Int?
+    /// The ID of the focused item: its index, or in a lazy grid the ID of its
+    /// ForEach element (a lazy grid knows only those IDs of items not yet drawn).
+    let focus: ID?
     let height: CGFloat
     let snapshotShift: CGFloat
     let scale: CGFloat
@@ -350,10 +352,11 @@ struct FocusScroll<Content: View>: View {
                     ScrollView(.vertical) {
                         content()
                             .padding(.horizontal, side)
-                            .padding(.vertical, top)
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
-                    .scrollIndicators(.hidden)
+                    // Room for the focus frame: a scroll to an item keeps this inset.
+                    .safeAreaPadding(.vertical, top)
+                    .scrollIndicators(.never)
                     .frame(height: height + 2 * top)
                     .onChange(of: focus) { _, new in
                         guard let new else { return }
