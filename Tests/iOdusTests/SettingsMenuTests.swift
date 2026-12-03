@@ -104,4 +104,16 @@ final class SettingsMenuTests: XCTestCase {
         XCTAssertEqual(AppSettings.downloadLimitText(0), "No limit")
         XCTAssertEqual(AppSettings.downloadLimitText(10 * 1024), "10 MB/s")
     }
+
+    @MainActor
+    func testYOnDownloadsChangesTheSpeedLimit() {
+        let saved = AppSettings.downloadLimitKiB
+        defer { AppSettings.downloadLimitKiB = saved }
+        AppSettings.downloadLimitKiB = 0
+        let model = AppModel()
+        model.startDemo()
+        model.stack = [.home, .downloads]
+        model.focusSearch()
+        XCTAssertEqual(AppSettings.downloadLimitKiB, 2 * 1024)
+    }
 }

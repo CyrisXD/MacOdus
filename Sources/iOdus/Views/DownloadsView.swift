@@ -8,9 +8,19 @@ struct DownloadsView: View {
     var body: some View {
         let s = scale
         VStack(alignment: .leading, spacing: 18 * s) {
-            Text("Downloads")
-                .font(.system(size: 40 * s, weight: .semibold))
-                .padding(.bottom, 10 * s)
+            HStack(alignment: .firstTextBaseline) {
+                Text("Downloads")
+                    .font(.system(size: 40 * s, weight: .semibold))
+                Spacer()
+                let kib = AppSettings.downloadLimitKiB
+                Label(kib == 0 ? "No speed limit" : "Limited to \(AppSettings.downloadLimitText(kib))",
+                      systemImage: "gauge.with.dots.needle.50percent")
+                    .font(.system(size: 18 * s, weight: .medium))
+                    .foregroundStyle(kib == 0 ? Theme.textSecondary : Theme.buttonY)
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.cycleDownloadLimit() }
+            }
+            .padding(.bottom, 10 * s)
             if model.downloadTasks.isEmpty {
                 Text("There are no downloads. Choose a game and select Install.")
                     .font(.system(size: 22 * s))
