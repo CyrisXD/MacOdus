@@ -301,7 +301,7 @@ struct RootContent: View {
                 return [.init(.a, "Select"), .init(.b, "Back"), .init(.x, "Next filter"), .init(.y, "Search")]
             }
         case .downloads:
-            let limit = ButtonHint(.y, "Speed: \(AppSettings.downloadLimitText(AppSettings.downloadLimitKiB))")
+            let limit = ButtonHint(.y, "Speed limit")
             guard let task = model.focusedDownload else { return [.init(.b, "Back"), limit] }
             var hints: [ButtonHint] = []
             switch task.status {

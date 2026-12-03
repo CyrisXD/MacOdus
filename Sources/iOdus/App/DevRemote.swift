@@ -30,6 +30,8 @@ enum DevRemote {
         case "store": model.openStore()
         case "settings": model.open(shortcut: Shortcut(id: "settings", title: "", symbol: ""))
         case "library": model.open(shortcut: Shortcut(id: "library", title: "", symbol: ""))
+        case "downloads": model.open(shortcut: Shortcut(id: "downloads", title: "", symbol: ""))
+        case "y": model.focusSearch()
         default:
             if command.hasPrefix("open:"), let game = model.games.first(where: {
                 $0.title.localizedCaseInsensitiveContains(command.dropFirst(5)) }) { model.openDetail(game.id) }

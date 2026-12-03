@@ -8,17 +8,22 @@ struct DownloadsView: View {
     var body: some View {
         let s = scale
         VStack(alignment: .leading, spacing: 18 * s) {
-            HStack(alignment: .firstTextBaseline) {
+            // The speed limit is the subtitle of the page; Y (in the hints) changes it.
+            VStack(alignment: .leading, spacing: 10 * s) {
                 Text("Downloads")
                     .font(.system(size: 40 * s, weight: .semibold))
-                Spacer()
                 let kib = AppSettings.downloadLimitKiB
-                Label(kib == 0 ? "No speed limit" : "Limited to \(AppSettings.downloadLimitText(kib))",
-                      systemImage: "gauge.with.dots.needle.50percent")
-                    .font(.system(size: 18 * s, weight: .medium))
-                    .foregroundStyle(kib == 0 ? Theme.textSecondary : Theme.buttonY)
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.cycleDownloadLimit() }
+                HStack(spacing: 6 * s) {
+                    Image(systemName: "gauge.with.dots.needle.50percent")
+                    Text("Speed limit:")
+                    Text(kib == 0 ? "None" : AppSettings.downloadLimitText(kib))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(kib == 0 ? Theme.textPrimary : Theme.buttonY)
+                }
+                .font(.system(size: 18 * s))
+                .foregroundStyle(Theme.textSecondary)
+                .contentShape(Rectangle())
+                .onTapGesture { model.cycleDownloadLimit() }
             }
             .padding(.bottom, 10 * s)
             if model.downloadTasks.isEmpty {
@@ -36,7 +41,7 @@ struct DownloadsView: View {
             Spacer()
         }
         .foregroundStyle(Theme.textPrimary)
-        .frame(maxWidth: 1300 * s, alignment: .leading)
+        .frame(maxWidth: 1100 * s, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.sidePadding * s)
         .padding(.top, 150 * s)
