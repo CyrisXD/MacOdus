@@ -71,9 +71,12 @@ struct LibraryView: View {
 
         let list = model.libraryGames
         return VStack(alignment: .leading, spacing: 16 * s) {
-            Text("\(model.libraryFilter.rawValue) · \(list.count) \(list.count == 1 ? "game" : "games") · Sorted by name")
-                .font(.system(size: 18 * s))
-                .foregroundStyle(Theme.textSecondary)
+            // The sidebar has the count of each filter; a search shows its own.
+            if !model.librarySearch.isEmpty && !list.isEmpty {
+                Text("\(list.count) \(list.count == 1 ? "game matches" : "games match") \u{201C}\(model.librarySearch)\u{201D}")
+                    .font(.system(size: 18 * s))
+                    .foregroundStyle(Theme.textSecondary)
+            }
             if list.isEmpty {
                 Text(model.librarySearch.isEmpty ? Self.emptyText(model.libraryFilter)
                      : "No games match \u{201C}\(model.librarySearch)\u{201D}.")
@@ -81,18 +84,19 @@ struct LibraryView: View {
                     .foregroundStyle(Theme.textSecondary)
                     .padding(.top, 40 * s)
             }
-            // From below the count line to above the hints.
-            FocusScroll(focus: model.libraryFocus == .grid ? model.libraryIndex : nil,
-                        height: max(tile, size.height - 330 * s),
+            // From the top of the page to above the hints.
+            FocusScroll(focus: model.libraryFocus == .grid && model.libraryIndex < list.count
+                            ? list[model.libraryIndex].id : nil,
+                        height: max(tile, size.height - 296 * s),
                         snapshotShift: CGFloat(shift) * (tile + gap), scale: s) {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: gap), count: c),
                           alignment: .leading, spacing: gap) {
                     ForEach(Array(list.enumerated()), id: \.element.id) { i, game in
-                        GameTile(game: game, scale: s)
+                        GameTile(game: game, scale: s, library: true,
+                                 marksInstalled: model.libraryFilter != .installed)
                             .frame(width: tile, height: tile)
                             .focusFrame(model.libraryIndex == i && model.libraryFocus == .grid, scale: s)
                             .onTapGesture { model.tapLibrary(i) }
-                            .scrollAnchor(i)
                     }
                 }
             }

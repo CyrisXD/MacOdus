@@ -248,7 +248,10 @@ struct StoreView: View {
         let shift = max(0, row - 1)
         // From below the search box and the result count to above the hints.
         let listHeight = max(tile, height - (model.storeBrowse == nil ? 400 : 440) * s)
-        FocusScroll(focus: model.storeFocus == .results ? model.storeResultIndex : nil, height: listHeight,
+        // A lazy grid scrolls to the ID of its ForEach element, not to an index.
+        let results = model.storeResults
+        FocusScroll(focus: model.storeFocus == .results && model.storeResultIndex < results.count
+                        ? results[model.storeResultIndex].id : nil, height: listHeight,
                     snapshotShift: CGFloat(shift) * (tile + gap), scale: s) {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: gap), count: c),
                       alignment: .leading, spacing: gap) {
@@ -258,7 +261,6 @@ struct StoreView: View {
                         .frame(width: tile, height: tile)
                         .focusFrame(model.storeFocus == .results && model.storeResultIndex == i, scale: s)
                         .onTapGesture { model.tapStoreResult(i) }
-                        .scrollAnchor(i)
                 }
             }
         }
