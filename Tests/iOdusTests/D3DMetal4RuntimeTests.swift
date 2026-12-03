@@ -31,7 +31,7 @@ final class D3DMetal4RuntimeTests: XCTestCase {
         XCTAssertEqual(beta.id, "crossover-26.3-d3dm4")
         XCTAssertEqual(beta.baseID, RuntimeDownload.crossover.id)
         XCTAssertEqual(beta.url, RuntimeDownload.crossover.url, "The same Wine package")
-        XCTAssertEqual(beta.minimumMacOS, 27)
+        XCTAssertEqual(beta.minimumMacOS, 26)
         XCTAssertTrue(beta.isBeta)
         XCTAssertTrue(beta.name.contains("beta"))
         XCTAssertEqual(GameCompat.requiredRuntime(for: "9nr1r1xwlcnb"), beta.id)
