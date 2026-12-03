@@ -32,6 +32,22 @@ struct StoreDetails: Equatable {
     var developer: String?
     var features: [String] = []
 
+    /// The game is not out yet: Game Pass lists some games months before their release.
+    var upcoming: Bool { (released ?? .distantPast) > Date() }
+
+    /// "24 February 2027". A release at midnight UTC is a date without a time:
+    /// show that day in every time zone, not the day before in the Americas.
+    var releaseText: String? {
+        guard let released else { return nil }
+        var style = Date.FormatStyle(date: .long, time: .omitted)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        if utc.dateComponents([.hour, .minute, .second], from: released) == DateComponents(hour: 0, minute: 0, second: 0) {
+            style.timeZone = utc.timeZone
+        }
+        return released.formatted(style)
+    }
+
     /// The pictures of the media strip: the trailer first, then the screenshots.
     var media: [StoreMedia] {
         (trailer.map { [StoreMedia.trailer($0, preview: trailerPreview ?? screenshots.first)] } ?? [])
@@ -245,10 +261,14 @@ struct Catalog {
         }
         details.genres = properties["Categories"] as? [String]
             ?? (properties["Category"] as? String).map { [$0] } ?? []
+        // "2027-02-23T16:00:00.0000000Z": the time counts, it is the next day in some time zones.
         if let raw = market["OriginalReleaseDate"] as? String, raw.count >= 10 {
             let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withFullDate]
-            details.released = formatter.date(from: String(raw.prefix(10)))
+            details.released = raw.count >= 19 ? formatter.date(from: raw.prefix(19) + "Z") : nil
+            if details.released == nil {
+                formatter.formatOptions = [.withFullDate]
+                details.released = formatter.date(from: String(raw.prefix(10)))
+            }
         }
         details.ageRating = ageRating(market["ContentRatings"] as? [[String: Any]] ?? [])
         let allTime = (market["UsageData"] as? [[String: Any]] ?? []).first { $0["AggregateTimeSpan"] as? String == "AllTime" }

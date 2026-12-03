@@ -72,6 +72,27 @@ final class SocialStoreTests: XCTestCase {
     }
 
     @MainActor
+    func testAGameThatIsNotOutYetHasNoInstallButton() throws {
+        let model = AppModel()
+        model.startDemo()
+        let game = try XCTUnwrap(model.games.first { $0.installState == .notInstalled && $0.launcher == nil })
+        XCTAssertEqual(model.detailActions(for: game).first, .primary)
+        var details = MockLibrary.storeDetails
+        details.released = Date().addingTimeInterval(60 * 60 * 24 * 80)
+        model.storeDetails[game.id] = details
+        XCTAssertFalse(model.detailActions(for: game).contains(.primary), "No Install before the release date.")
+        details.released = Date().addingTimeInterval(-60)
+        model.storeDetails[game.id] = details
+        XCTAssertEqual(model.detailActions(for: game).first, .primary)
+    }
+
+    func testAReleaseAtMidnightUTCKeepsItsDay() throws {
+        var details = StoreDetails()
+        details.released = try XCTUnwrap(ISO8601DateFormatter().date(from: "2027-02-23T00:00:00Z"))
+        XCTAssertTrue(try XCTUnwrap(details.releaseText).contains("23"))
+    }
+
+    @MainActor
     func testSeeAllTileOpensTheWholeList() {
         let model = AppModel()
         let items = (0..<3).map { StoreItem(id: "9N000000000\($0)", title: "Game \($0)", gamePass: true) }
