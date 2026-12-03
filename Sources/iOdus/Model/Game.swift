@@ -95,7 +95,8 @@ enum MockLibrary {
             store("9Q0000000004", "Stone & Sail", "Included", gamePass: true),
             store("9Q0000000005", "Night Ferry", "Included", gamePass: true),
             store("9Q0000000006", "Arc Light", "Included", gamePass: true),
-        ]),
+        ], all: ["9Q0000000001", "9P0000000004", "9Q0000000002", "9Q0000000003", "9Q0000000004",
+                 "9Q0000000005", "9Q0000000006", "9Q0000000007", "9Q0000000008"]),
         StoreRow(id: "trending", title: "Trending games", items: [
             store("9Q0000000011", "Iron Tide", "$59.99"),
             store("9P0000000006", "Northbound", "Included", gamePass: true),

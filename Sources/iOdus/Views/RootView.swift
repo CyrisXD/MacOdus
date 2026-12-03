@@ -344,6 +344,11 @@ struct RootContent: View {
             case .search:
                 return [.init(.a, "Show results"), .init(.b, model.storeSearch.isEmpty ? "Leave search" : "Clear")]
             default:
+                if model.storeBrowse != nil {
+                    return [.init(.a, "Select"), .init(.b, "Back"),
+                            .init(.x, model.storeBrowseAlphabetical ? "Game Pass order" : "Sort A to Z"),
+                            .init(.y, "Filter")]
+                }
                 return [.init(.a, "Select"), .init(.b, "Back"), .init(.x, "Refresh"), .init(.y, "Search")]
             }
         case .storeItem:

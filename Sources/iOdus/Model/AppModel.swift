@@ -174,6 +174,10 @@ final class AppModel: ObservableObject {
     @Published var storeSearchState: LoadState = .idle
     @Published var storeResultIndex = 0
     @Published var storeItemIndex = 0
+    /// The row whose "See all" page is open. The page uses the search result grid.
+    @Published var storeBrowse: StoreRow?
+    @Published var storeBrowseAlphabetical = false
+    var storeBrowseItems: [StoreItem] = []
     var storeItems: [String: StoreItem] = [:]
     var storeLoadedAt: Date?
     var storeSearchTask: Task<Void, Never>?
@@ -1181,7 +1185,7 @@ final class AppModel: ObservableObject {
         }
         if isTyping {
             if screen == .store {
-                if !storeSearch.isEmpty { setStoreSearch("") } else { storeFocus = .rows }
+                if !storeSearch.isEmpty { setStoreSearch("") } else { storeFocus = storeBrowse == nil ? .rows : .results }
             } else if !librarySearch.isEmpty {
                 clearSearch()
             } else {
@@ -1192,6 +1196,11 @@ final class AppModel: ObservableObject {
         // Settings: B in the rows goes back to the category list first.
         if screen == .settings, settingsFocus == .rows {
             settingsFocus = .categories
+            return
+        }
+        // B on a "See all" page goes back to the Store rows.
+        if screen == .store, storeBrowse != nil {
+            closeStoreBrowse()
             return
         }
         guard stack.count > 1 else { return }
@@ -1262,6 +1271,9 @@ final class AppModel: ObservableObject {
             Task { await loadInbox(notify: false) }
         case .friends where friendCard == nil:
             Task { await loadFriends(force: true) }
+        case .store where !isTyping && storeBrowse != nil:
+            storeBrowseAlphabetical.toggle()
+            filterStoreBrowse()
         case .store where !isTyping:
             Task { await loadStore(force: true) }
         case .achievements:

@@ -63,7 +63,8 @@ struct StoreView: View {
                 HStack(spacing: 32 * s) {
                     Text("Store")
                         .font(.system(size: 40 * s, weight: .semibold))
-                    SearchBar(text: model.storeSearch, placeholder: "Search the Microsoft Store",
+                    SearchBar(text: model.storeSearch,
+                              placeholder: model.storeBrowse == nil ? "Search the Microsoft Store" : "Filter these games",
                               focused: model.storeFocus == .search,
                               busy: model.storeSearchState == .loading, scale: s,
                               onTap: { model.tapStoreSearch() },
@@ -128,6 +129,13 @@ struct StoreView: View {
                     .focusFrame(model.storeFocus == .rows && model.storeRow == r && focusedIndex == i, scale: s)
                     .onTapGesture { model.tapStoreTile(row: r, index: i) }
             }
+            if row.hasMore {
+                SeeAllTile(count: row.all.count, scale: s)
+                    .frame(width: tile, height: tile)
+                    .focusFrame(model.storeFocus == .rows && model.storeRow == r && focusedIndex == row.items.count,
+                                scale: s)
+                    .onTapGesture { model.tapStoreTile(row: r, index: row.items.count) }
+            }
         }
         .offset(x: -CGFloat(shift) * (tile + gap))
         .animation(.easeOut(duration: 0.18), value: shift)
@@ -139,15 +147,13 @@ struct StoreView: View {
         let c = model.storeColumns, gap: CGFloat = 18 * s
         let tile = (width - gap * CGFloat(c - 1)) / CGFloat(c)
         VStack(alignment: .leading, spacing: 16 * s) {
-            switch model.storeSearchState {
-            case .failed(let message):
-                Text("The search failed: \(message)")
-            case .ready where model.storeResults.isEmpty:
-                Text("No games match \u{201C}\(model.storeSearch)\u{201D}.")
-            case .idle:
-                Text("Type at least two letters.")
-            default:
-                Text("\(model.storeResults.count) results")
+            if let browse = model.storeBrowse {
+                Text(browse.title)
+                    .font(.system(size: 24 * s, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(browseLine)
+            } else {
+                searchLine
             }
         }
         .font(.system(size: 18 * s))
@@ -155,7 +161,7 @@ struct StoreView: View {
         let row = model.storeResultIndex / c
         let shift = max(0, row - 1)
         // From below the search box and the result count to above the hints.
-        let listHeight = max(tile, height - 400 * s)
+        let listHeight = max(tile, height - (model.storeBrowse == nil ? 400 : 440) * s)
         FocusScroll(focus: model.storeFocus == .results ? model.storeResultIndex : nil, height: listHeight,
                     snapshotShift: CGFloat(shift) * (tile + gap), scale: s) {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: gap), count: c),
@@ -169,6 +175,57 @@ struct StoreView: View {
                 }
             }
         }
+    }
+
+    /// "120 of 465 games, A to Z" on a "See all" page.
+    private var browseLine: String {
+        let total = model.storeBrowse?.all.count ?? 0
+        let order = model.storeBrowseAlphabetical ? "A to Z" : "in Game Pass order"
+        switch model.storeSearchState {
+        case .loading: return "Loading \(total) games…"
+        case .failed(let message): return "Not all games could load: \(message)"
+        default:
+            let shown = model.storeResults.count
+            return model.storeSearch.isEmpty ? "\(shown) games, \(order)" : "\(shown) of \(model.storeBrowseItems.count) games, \(order)"
+        }
+    }
+
+    @ViewBuilder
+    private var searchLine: some View {
+        Group {
+            switch model.storeSearchState {
+            case .failed(let message):
+                Text("The search failed: \(message)")
+            case .ready where model.storeResults.isEmpty:
+                Text("No games match \u{201C}\(model.storeSearch)\u{201D}.")
+            case .idle:
+                Text("Type at least two letters.")
+            default:
+                Text("\(model.storeResults.count) results")
+            }
+        }
+    }
+}
+
+/// The last tile of a Game Pass row: opens every game of the list.
+struct SeeAllTile: View {
+    let count: Int
+    let scale: CGFloat
+
+    var body: some View {
+        let s = scale
+        VStack(spacing: 10 * s) {
+            Image(systemName: "square.grid.3x3.fill")
+                .font(.system(size: 40 * s))
+            Text("See all")
+                .font(.system(size: 22 * s, weight: .semibold))
+            Text("\(count) games")
+                .font(.system(size: 16 * s))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .foregroundStyle(Theme.textPrimary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(0.45))
     }
 }
 
