@@ -108,7 +108,7 @@ struct StoreView: View {
             // controller moves the focus, and the page scrolls the focused row to the top.
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 30 * s) {
+                    VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(model.storeRows.enumerated()), id: \.element.id) { r, row in
                             VStack(alignment: .leading, spacing: 14 * s) {
                                 Text(row.title)
@@ -116,19 +116,27 @@ struct StoreView: View {
                                     .padding(.horizontal, Theme.sidePadding * s)
                                 tileRow(row, r, s)
                             }
+                            // The space above each row is part of it, so that a row scrolled
+                            // to the top keeps its heading below the top fade.
+                            .padding(.top, 30 * s)
                             .id(r)
                         }
                     }
                 }
-                // Room for the focus ring at the top; at the bottom the last row
-                // can scroll clear of the button hints.
-                .contentMargins(.top, 34 * s, for: .scrollContent)
-                .contentMargins(.bottom, 120 * s, for: .scrollContent)
-                .padding(.top, -34 * s)
-                // The rows fade out under the search box and behind the button hints.
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.02),
-                                             .init(color: .black, location: 0.82), .init(color: .clear, location: 0.97)],
-                                     startPoint: .top, endPoint: .bottom))
+                // The last row can scroll above the bottom fade.
+                .contentMargins(.bottom, 160 * s, for: .scrollContent)
+                .padding(.top, -30 * s)
+                // Fixed-size fades, so that they keep their size in a large window: a
+                // short one under the search box, and one that ends above the button
+                // hints, so that the hints never cover the art.
+                .mask(VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 12 * s)
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 40 * s)
+                    Color.clear.frame(height: 110 * s)
+                })
                 // From edge to edge of the window, so that the rows are not cut at the side
                 // padding. After the mask: a mask outside the padding would cut them again.
                 .padding(.horizontal, -Theme.sidePadding * s)
