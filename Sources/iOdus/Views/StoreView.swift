@@ -366,18 +366,22 @@ struct StoreMediaViewer: View {
 
 /// The Store trailer (HLS) in the system player. It starts at once and stops
 /// when the viewer closes or shows another item.
-struct TrailerPlayer: View {
+/// AVPlayerView, not SwiftUI's VideoPlayer: naming the AppKit class links AVKit,
+/// and without it VideoPlayer aborts in a SwiftPM build (AVKit is not loaded).
+struct TrailerPlayer: NSViewRepresentable {
     let url: URL
-    @State private var player: AVPlayer?
 
-    var body: some View {
-        VideoPlayer(player: player)
-            .onAppear {
-                let player = AVPlayer(url: url)
-                self.player = player
-                player.play()
-            }
-            .onDisappear { player?.pause() }
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.player = AVPlayer(url: url)
+        view.player?.play()
+        return view
+    }
+
+    func updateNSView(_ view: AVPlayerView, context: Context) {}
+
+    static func dismantleNSView(_ view: AVPlayerView, coordinator: ()) {
+        view.player?.pause()
     }
 }
 

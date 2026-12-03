@@ -67,6 +67,21 @@ final class SocialStoreTests: XCTestCase {
         XCTAssertNil(try Catalog.details(from: Data(#"{"Products":[]}"#.utf8)))
     }
 
+    func testStoreDetailsKeepOneScreenshotPerPositionAndXboxTrailers() throws {
+        let json = ##"""
+        {"Products":[{"LocalizedProperties":[{
+           "Images":[{"ImagePurpose":"Screenshot","ImagePositionInfo":"Desktop/1","Uri":"//store-images.s-microsoft.com/image/a"},
+                     {"ImagePurpose":"Screenshot","ImagePositionInfo":"Xbox/1","Uri":"//store-images.s-microsoft.com/image/a"},
+                     {"ImagePurpose":"Screenshot","ImagePositionInfo":"Mobile/1","Uri":"//store-images.s-microsoft.com/image/a-small"},
+                     {"ImagePurpose":"Screenshot","ImagePositionInfo":"Desktop/2","Uri":"//store-images.s-microsoft.com/image/b"}],
+           "CMSVideos":[{"VideoPurpose":"HeroTrailer","HLS":"https://cdn.trailers.xboxservices.com/t/manifest.m3u8"},
+                        {"VideoPurpose":"Gameplay","HLS":"https://evilxboxservices.com/t/manifest.m3u8"}]}]}]}
+        """##
+        let details = try XCTUnwrap(Catalog.details(from: Data(json.utf8)))
+        XCTAssertEqual(details.screenshots.map(\.lastPathComponent), ["a", "b"], "One per position, the Desktop one.")
+        XCTAssertEqual(details.trailer?.host, "cdn.trailers.xboxservices.com")
+    }
+
     @MainActor
     func testStorePageMovesBetweenTheButtonTheStripAndTheViewer() {
         let model = AppModel()

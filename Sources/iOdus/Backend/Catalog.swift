@@ -180,10 +180,11 @@ struct Catalog {
     }
 
     /// An https URL on a Microsoft host. The catalog writes some as "//host/path".
-    private static func storeURL(_ value: Any?, hostSuffix: String) -> URL? {
+    private static func storeURL(_ value: Any?, hostSuffix: String...) -> URL? {
         guard var uri = value as? String else { return nil }
         if uri.hasPrefix("//") { uri = "https:" + uri }
-        guard let url = URL(string: uri), url.scheme == "https", url.host?.hasSuffix(hostSuffix) == true else { return nil }
+        guard let url = URL(string: uri), url.scheme == "https", let host = url.host,
+              hostSuffix.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return nil }
         return url
     }
 
@@ -218,12 +219,17 @@ struct Catalog {
         let text = (localized["ProductDescription"] as? String) ?? ""
         details.description = (text.isEmpty ? localized["ShortDescription"] as? String ?? "" : text)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        details.screenshots = images.filter { $0["ImagePurpose"] as? String == "Screenshot" }
+        // Each screenshot is listed once per device (Desktop/1, Xbox/1, Mobile/1...): keep the Desktop ones.
+        let shots = images.filter { $0["ImagePurpose"] as? String == "Screenshot" }
+        let desktop = shots.filter { ($0["ImagePositionInfo"] as? String)?.hasPrefix("Desktop/") == true }
+        var seen = Set<URL>()
+        details.screenshots = (desktop.isEmpty ? shots : desktop)
             .compactMap { storeURL($0["Uri"], hostSuffix: "s-microsoft.com") }
+            .filter { seen.insert($0).inserted }
         let videos = (localized["CMSVideos"] as? [[String: Any]] ?? [])
             .sorted { ($0["VideoPurpose"] as? String == "HeroTrailer") && ($1["VideoPurpose"] as? String != "HeroTrailer") }
-        if let video = videos.first(where: { storeURL($0["HLS"], hostSuffix: "microsoft.com") != nil }) {
-            details.trailer = storeURL(video["HLS"], hostSuffix: "microsoft.com")
+        if let video = videos.first(where: { storeURL($0["HLS"], hostSuffix: "microsoft.com", "xboxservices.com") != nil }) {
+            details.trailer = storeURL(video["HLS"], hostSuffix: "microsoft.com", "xboxservices.com")
             details.trailerPreview = storeURL((video["PreviewImage"] as? [String: Any])?["Uri"], hostSuffix: "s-microsoft.com")
         }
         details.genres = properties["Categories"] as? [String]
