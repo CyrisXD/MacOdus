@@ -85,11 +85,11 @@ struct TopBar: View {
     @ViewBuilder
     private func avatar(_ s: CGFloat) -> some View {
         if let picture = model.gamerpic {
-            Image(nsImage: picture)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
+            // The picture as the circle's fill: one shape, so its edge and the picture
+            // cannot snap to different pixels (that left a line at the top).
+            Circle()
+                .fill(ImagePaint(image: Image(nsImage: picture), scale: 52 * s / max(picture.size.width, 1)))
                 .frame(width: 52 * s, height: 52 * s)
-                .clipShape(Circle())
         } else {
             Circle()
                 .fill(LinearGradient(colors: [Theme.accentBright, Theme.accent],
