@@ -1096,6 +1096,10 @@ final class AppModel: ObservableObject {
             case .offlinePC: offlinePCAction()
             case .installFolder: chooseInstallFolder()
             case .rescan: rescanInstallFolder()
+            case .downloadLimit:
+                AppSettings.downloadLimitKiB = AppSettings.nextDownloadLimit(after: AppSettings.downloadLimitKiB)
+                downloads.applyDownloadLimit()
+                objectWillChange.send()
             case .runtime: openRuntimes(gameID: nil)
             case .vcRuntime: installVCRuntime()
             case .fullScreen:
@@ -1695,7 +1699,7 @@ enum DetailAction: Int, CaseIterable {
 }
 
 enum SettingsRow: Int, CaseIterable {
-    case account, installFolder, rescan, fullScreen, performance, appUpdate, releaseNotes, updates, prereleases, runtime, vcRuntime,
+    case account, installFolder, downloadLimit, rescan, fullScreen, performance, appUpdate, releaseNotes, updates, prereleases, runtime, vcRuntime,
          backend, exportLogs, about, offlinePC
 }
 
@@ -1748,7 +1752,7 @@ enum SettingsCategory: Int, CaseIterable {
     var rows: [SettingsRow] {
         switch self {
         case .account: [.account, .offlinePC]
-        case .games: [.installFolder, .rescan]
+        case .games: [.installFolder, .downloadLimit, .rescan]
         case .display: [.fullScreen, .performance]
         case .runtimes: [.runtime, .vcRuntime]
         case .updates: [.appUpdate, .releaseNotes, .updates, .prereleases]

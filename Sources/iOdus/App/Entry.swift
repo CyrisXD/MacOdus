@@ -315,6 +315,25 @@ enum AppSettings {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "performanceOverlay") }
     }
 
+    /// The download speed limit in KiB/s. 0 is no limit, the default.
+    static var downloadLimitKiB: Int {
+        get { UserDefaults.standard.integer(forKey: "downloadLimitKiB") }
+        set { UserDefaults.standard.set(newValue, forKey: "downloadLimitKiB") }
+    }
+
+    /// The choices of Settings > Games > Download speed, in MB/s (0: no limit).
+    static let downloadLimitSteps = [0, 2, 5, 10, 20, 50, 100]
+
+    static func downloadLimitText(_ kib: Int) -> String {
+        kib == 0 ? "No limit" : "\(kib / 1024) MB/s"
+    }
+
+    /// The next choice after the current one, back to no limit after the last.
+    static func nextDownloadLimit(after kib: Int) -> Int {
+        let steps = downloadLimitSteps.map { $0 * 1024 }
+        return steps.first { $0 > kib } ?? 0
+    }
+
     static var vcRuntimeWanted: Bool {
         get { UserDefaults.standard.bool(forKey: "vcRuntimeWanted") }
         set { UserDefaults.standard.set(newValue, forKey: "vcRuntimeWanted") }
