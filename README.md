@@ -252,8 +252,11 @@ The Xbox runtime keeps the cloud saves of a game in the prefix of its runtime:
 - **Store:** public lists without sign-in. The last tile of a Game Pass row,
   **See all**, opens every game of the list in a grid. There, Y filters the
   games by name and X sorts them A to Z. A game in your library opens its game
-  page. Other games open a Store page with a link to xbox.com, because iOdus
-  cannot buy games.
+  page. Other games open a Store page with the description, genres, release
+  year, age rating, user rating, and features, and a strip with the trailer and
+  the screenshots. A on the trailer plays it, and A on a screenshot shows it
+  full screen; left and right change the picture, and B closes it. The page
+  links to xbox.com, because iOdus cannot buy games.
 
 ## Cloud streaming
 

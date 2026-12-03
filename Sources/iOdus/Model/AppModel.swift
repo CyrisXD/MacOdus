@@ -173,11 +173,16 @@ final class AppModel: ObservableObject {
     @Published var storeResults: [StoreItem] = []
     @Published var storeSearchState: LoadState = .idle
     @Published var storeResultIndex = 0
+    /// The focus on a Store page: 0 is the xbox.com button, 1 and up the media strip.
     @Published var storeItemIndex = 0
     /// The row whose "See all" page is open. The page uses the search result grid.
     @Published var storeBrowse: StoreRow?
     @Published var storeBrowseAlphabetical = false
     var storeBrowseItems: [StoreItem] = []
+    /// The details of each Store page, by product ID.
+    @Published var storeDetails: [String: StoreDetails] = [:]
+    /// The media item that the full-screen viewer shows, or nil.
+    @Published var storeMedia: Int?
     var storeItems: [String: StoreItem] = [:]
     var storeLoadedAt: Date?
     var storeSearchTask: Task<Void, Never>?
@@ -1019,7 +1024,7 @@ final class AppModel: ObservableObject {
         case .settings: moveSettings(direction)
         case .friends: moveFriends(direction)
         case .store: moveStore(direction)
-        case .storeItem: break
+        case .storeItem: moveStoreItem(direction)
         case .achievements: moveAchievements(direction)
         case .messages: moveMessages(direction)
         case .conversation: break
@@ -1134,7 +1139,7 @@ final class AppModel: ObservableObject {
         case .store:
             confirmStore()
         case .storeItem(let id):
-            openOnXbox(id)
+            confirmStoreItem(id)
         case .achievements:
             break
         case .messages:
@@ -1201,6 +1206,11 @@ final class AppModel: ObservableObject {
         // B on a "See all" page goes back to the Store rows.
         if screen == .store, storeBrowse != nil {
             closeStoreBrowse()
+            return
+        }
+        // B in the media viewer closes it, not the Store page.
+        if storeMedia != nil {
+            storeMedia = nil
             return
         }
         guard stack.count > 1 else { return }

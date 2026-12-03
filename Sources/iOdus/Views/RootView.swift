@@ -351,8 +351,13 @@ struct RootContent: View {
                 }
                 return [.init(.a, "Select"), .init(.b, "Back"), .init(.x, "Refresh"), .init(.y, "Search")]
             }
-        case .storeItem:
-            return [.init(.a, "Open on xbox.com"), .init(.b, "Back")]
+        case .storeItem(let id):
+            if model.storeMedia != nil { return [.init(.b, "Close")] }
+            if model.storeItemIndex == 0 { return [.init(.a, "Open on xbox.com"), .init(.b, "Back")] }
+            let media = model.storeMediaList(id)
+            let onTrailer = model.storeItemIndex - 1 < media.count
+                && { if case .trailer = media[model.storeItemIndex - 1] { return true } else { return false } }()
+            return [.init(.a, onTrailer ? "Play trailer" : "View"), .init(.b, "Back")]
         case .achievements:
             return [.init(.b, "Back"), .init(.x, model.showSecrets ? "Hide secrets" : "Show secrets")]
         case .achievementHub:

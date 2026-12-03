@@ -1,4 +1,5 @@
 import AppKit
+import AVKit
 import SwiftUI
 
 /// A search box for a controller UI: no text field. The model receives the
@@ -357,7 +358,8 @@ struct StoreTile: View {
     }
 }
 
-/// The page of a game that is not in the library.
+/// The page of a game that is not in the library: art, facts, description,
+/// the xbox.com button, and a strip of the trailer and the screenshots.
 struct StoreItemView: View {
     @EnvironmentObject private var model: AppModel
     let item: StoreItem
@@ -365,18 +367,44 @@ struct StoreItemView: View {
 
     var body: some View {
         let s = scale
+        let details = model.storeDetails[item.id]
+        let media = details?.media ?? []
         ZStack(alignment: .bottomLeading) {
             HeroBackground(game: item.asGame)
-            VStack(alignment: .leading, spacing: 18 * s) {
+            VStack(alignment: .leading, spacing: 16 * s) {
                 Text(item.title)
-                    .font(.system(size: 64 * s, weight: .bold))
-                Text(item.publisher)
-                    .font(.system(size: 22 * s))
+                    .font(.system(size: 56 * s, weight: .bold))
+                    .lineLimit(2)
+                Text([item.publisher, details?.developer].compactMap { $0 }.filter { !$0.isEmpty }
+                        .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+                        .joined(separator: " · "))
+                    .font(.system(size: 20 * s))
                     .foregroundStyle(Theme.textSecondary)
+                if let details, !facts(details).isEmpty {
+                    Text(facts(details))
+                        .font(.system(size: 18 * s, weight: .medium))
+                }
                 Text(priceLine)
                     .font(.system(size: 18 * s, weight: .medium))
                     .foregroundStyle(item.gamePass ? Theme.accentBright : Theme.textSecondary)
-                    .padding(.bottom, 20 * s)
+                if let details, !details.description.isEmpty {
+                    Text(details.description)
+                        .font(.system(size: 18 * s))
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(4)
+                        .frame(maxWidth: 980 * s, alignment: .leading)
+                }
+                if let features = details?.features, !features.isEmpty {
+                    HStack(spacing: 8 * s) {
+                        ForEach(features, id: \.self) { feature in
+                            Text(feature)
+                                .font(.system(size: 14 * s, weight: .semibold))
+                                .padding(.horizontal, 10 * s)
+                                .padding(.vertical, 5 * s)
+                                .background(.white.opacity(0.12), in: Capsule())
+                        }
+                    }
+                }
                 HStack(spacing: 12 * s) {
                     Image(systemName: "safari")
                     Text("Open on xbox.com")
@@ -386,24 +414,115 @@ struct StoreItemView: View {
                 .padding(.horizontal, 44 * s)
                 .frame(height: 60 * s)
                 .background(Theme.accent)
-                .focusFrame(true, scale: s, radius: 4)
+                .focusFrame(model.storeItemIndex == 0 && model.storeMedia == nil, scale: s, radius: 4)
                 .contentShape(Rectangle())
-                .onTapGesture { model.openOnXbox(item.id) }
-                Text("iOdus cannot buy games. A game that you get on xbox.com shows in your library when you start iOdus again.")
-                    .font(.system(size: 17 * s))
+                .onTapGesture { model.storeItemIndex = 0; model.openOnXbox(item.id) }
+                .padding(.top, 6 * s)
+                Text("iOdus cannot buy or claim games. A game that you get on xbox.com shows in your library when you start iOdus again.")
+                    .font(.system(size: 16 * s))
                     .foregroundStyle(Theme.textSecondary)
-                    .padding(.top, 8 * s)
+                if !media.isEmpty {
+                    mediaStrip(media, s)
+                        .padding(.top, 10 * s)
+                }
             }
             .foregroundStyle(Theme.textPrimary)
             .padding(.horizontal, Theme.sidePadding * s)
-            .padding(.bottom, 170 * s)
+            .padding(.bottom, 130 * s)
+            if let shown = model.storeMedia, shown < media.count {
+                StoreMediaViewer(media: media, index: shown, scale: s)
+            }
         }
+    }
+
+    /// "Action · Adventure · 2025 · PEGI 7 · ★ 3.9 (3,333)"
+    private func facts(_ details: StoreDetails) -> String {
+        var parts = Array(details.genres.prefix(3))
+        if let released = details.released { parts.append(String(Calendar.current.component(.year, from: released))) }
+        if let age = details.ageRating { parts.append(age) }
+        if let rating = details.rating {
+            parts.append("\u{2605} \(String(format: "%.1f", rating)) (\(details.ratingCount.grouped))")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func mediaStrip(_ media: [StoreMedia], _ s: CGFloat) -> some View {
+        let height: CGFloat = 150 * s, width = height * 16 / 9, gap: CGFloat = 16 * s
+        let focused = model.storeItemIndex - 1
+        let shift = max(0, focused - 3)
+        return HStack(spacing: gap) {
+            ForEach(Array(media.enumerated()), id: \.offset) { i, entry in
+                RemoteImage(url: entry.picture.map { ImageStore.sized($0, width: 480) }) {
+                    Color.white.opacity(0.08)
+                }
+                .overlay {
+                    if case .trailer = entry {
+                        Image(systemName: "play.circle.fill")
+                            .font(.system(size: 54 * s))
+                            .foregroundStyle(.white, .black.opacity(0.45))
+                    }
+                }
+                .frame(width: width, height: height)
+                .clipped()
+                .focusFrame(model.storeMedia == nil && focused == i, scale: s, radius: 4)
+                .onTapGesture { model.tapStoreMedia(i) }
+            }
+        }
+        .offset(x: -CGFloat(shift) * (width + gap))
+        .animation(.easeOut(duration: 0.18), value: shift)
     }
 
     private var priceLine: String {
         if item.gamePass { return "Included with Game Pass" }
         if let price = item.price { return price == "Free" ? "Free" : "Price: \(price)" }
         return "Microsoft Store"
+    }
+}
+
+/// The trailer or a screenshot over the whole window. Left and right change
+/// the item; B closes the viewer.
+struct StoreMediaViewer: View {
+    let media: [StoreMedia]
+    let index: Int
+    let scale: CGFloat
+
+    var body: some View {
+        let s = scale
+        ZStack(alignment: .bottom) {
+            Color.black
+            switch media[index] {
+            case .trailer(let url, _):
+                TrailerPlayer(url: url).id(url)
+            case .screenshot(let url):
+                RemoteImage(url: ImageStore.sized(url, width: 1920)) { Color.black }
+                    .aspectRatio(16 / 9, contentMode: .fit)
+            }
+            Text("\(index + 1) / \(media.count)")
+                .font(.system(size: 18 * s, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14 * s)
+                .padding(.vertical, 6 * s)
+                .background(.black.opacity(0.6), in: Capsule())
+                .padding(.bottom, 110 * s)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// The Store trailer (HLS) in the system player. It starts at once and stops
+/// when the viewer closes or shows another item.
+struct TrailerPlayer: View {
+    let url: URL
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        VideoPlayer(player: player)
+            .onAppear {
+                let player = AVPlayer(url: url)
+                self.player = player
+                player.play()
+            }
+            .onDisappear { player?.pause() }
     }
 }
 
