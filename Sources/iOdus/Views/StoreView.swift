@@ -56,6 +56,8 @@ struct SearchBar: View {
 struct StoreView: View {
     @EnvironmentObject private var model: AppModel
     let scale: CGFloat
+    @State private var pageHeight: CGFloat = 0     // The rows' scroll view
+    @State private var rowHeight: CGFloat = 0      // One row with its heading and caption
 
     var body: some View {
         let s = scale
@@ -107,15 +109,18 @@ struct StoreView: View {
             // A scroll view, so that a touchpad scrolls the page smoothly. The
             // controller moves the focus, and the page scrolls the focused row to the top.
             ScrollViewReader { proxy in
-                ScrollView(.vertical, showsIndicators: false) {
+                SnapshotScroll(axis: .vertical) {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(model.storeRows.enumerated()), id: \.element.id) { r, row in
-                            VStack(alignment: .leading, spacing: 14 * s) {
+                            VStack(alignment: .leading, spacing: 16 * s) {  // Clear of the focus ring
                                 Text(row.title)
                                     .font(.system(size: 24 * s, weight: .semibold))
+                                    .lineLimit(1)
                                     .padding(.horizontal, Theme.sidePadding * s)
                                 tileRow(row, r, s)
+                                caption(row, r, s)
                             }
+                            .onGeometryChange(for: CGFloat.self, of: { $0.size.height + 30 * s }) { rowHeight = $0 }
                             // The space above each row is part of it, so that a row scrolled
                             // to the top keeps its heading below the top fade.
                             .padding(.top, 30 * s)
@@ -123,8 +128,10 @@ struct StoreView: View {
                         }
                     }
                 }
-                // The last row can scroll above the bottom fade.
-                .contentMargins(.bottom, 160 * s, for: .scrollContent)
+                // Room below the last row, so that every row, the last one too, can
+                // scroll to the top: no row is left cut under the search box.
+                .contentMargins(.bottom, max(160 * s, pageHeight - rowHeight), for: .scrollContent)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { pageHeight = $0 }
                 .padding(.top, -30 * s)
                 // Fixed-size fades, so that they keep their size in a large window: a
                 // short one under the search box, and one that ends above the button
@@ -149,17 +156,49 @@ struct StoreView: View {
         }
     }
 
+    /// The name of the focused tile, under its row: art does not always show it.
+    /// Every row keeps the line, so that the rows do not move when the focus does.
+    private func caption(_ row: StoreRow, _ r: Int, _ s: CGFloat) -> some View {
+        let index = r < model.storeIndex.count ? model.storeIndex[r] : 0
+        let focused = model.storeFocus == .rows && model.storeRow == r
+        var title = "", detail = ""
+        if focused, index < row.items.count {
+            let item = row.items[index]
+            title = item.title
+            detail = model.inLibrary(item.id) ? "In your library"
+                : item.gamePass ? "Included with Game Pass" : (item.price ?? "")
+        } else if focused, row.hasMore {
+            title = "See all"
+            detail = "\(row.all.count) games"
+        }
+        return HStack(spacing: 12 * s) {
+            Text(title)
+                .font(.system(size: 20 * s, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+            Text(detail)
+                .font(.system(size: 18 * s))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .lineLimit(1)
+        .frame(height: 26 * s, alignment: .leading)
+        .padding(.horizontal, Theme.sidePadding * s)
+        .animation(.easeOut(duration: 0.12), value: title)
+    }
+
     /// A scroll view, so that a touchpad scrolls the row smoothly. The row
     /// scrolls just enough to keep the focused tile in view.
     private func tileRow(_ row: StoreRow, _ r: Int, _ s: CGFloat) -> some View {
         let tile: CGFloat = 230 * s, gap: CGFloat = 18 * s
         let side = Theme.sidePadding * s
         let focusedIndex = r < model.storeIndex.count ? model.storeIndex[r] : 0
+        // A row of Game Pass games says so in its heading; a badge on every tile repeats it.
+        let badgesGamePass = !row.items.allSatisfy(\.gamePass)
         return ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
+            SnapshotScroll(axis: .horizontal, margin: side) {
                 HStack(spacing: gap) {
                     ForEach(Array(row.items.enumerated()), id: \.element.id) { i, item in
-                        StoreTile(item: item, inLibrary: model.inLibrary(item.id), scale: s)
+                        StoreTile(item: item, inLibrary: model.inLibrary(item.id), scale: s,
+                                  badgesGamePass: badgesGamePass)
                             .frame(width: tile, height: tile)
                             .focusFrame(model.storeFocus == .rows && model.storeRow == r && focusedIndex == i, scale: s)
                             .onTapGesture { model.tapStoreTile(row: r, index: i) }
@@ -211,7 +250,8 @@ struct StoreView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: gap), count: c),
                       alignment: .leading, spacing: gap) {
                 ForEach(Array(model.storeResults.enumerated()), id: \.element.id) { i, item in
-                    StoreTile(item: item, inLibrary: model.inLibrary(item.id), scale: s)
+                    StoreTile(item: item, inLibrary: model.inLibrary(item.id), scale: s,
+                              badgesGamePass: !(model.storeBrowse?.items.allSatisfy(\.gamePass) ?? false))
                         .frame(width: tile, height: tile)
                         .focusFrame(model.storeFocus == .results && model.storeResultIndex == i, scale: s)
                         .onTapGesture { model.tapStoreResult(i) }
@@ -270,6 +310,8 @@ struct SeeAllTile: View {
         .foregroundStyle(Theme.textPrimary)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.opacity(0.45))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -277,6 +319,7 @@ struct StoreTile: View {
     let item: StoreItem
     let inLibrary: Bool
     let scale: CGFloat
+    var badgesGamePass = true
 
     var body: some View {
         let s = scale
@@ -293,18 +336,21 @@ struct StoreTile: View {
             .overlay(alignment: .topLeading) {
                 if let label {
                     Text(label)
-                        .font(.system(size: 12 * s, weight: .heavy))
+                        .font(.system(size: 14 * s, weight: .bold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 7 * s)
-                        .padding(.vertical, 3 * s)
+                        .padding(.horizontal, 8 * s)
+                        .padding(.vertical, 4 * s)
                         .background(inLibrary || item.gamePass ? Theme.accent : .black.opacity(0.75))
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([item.title, label].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityAddTraits(.isButton)
     }
 
     private var label: String? {
         if inLibrary { return "IN LIBRARY" }
-        if item.gamePass { return "GAME PASS" }
+        if item.gamePass { return badgesGamePass ? "GAME PASS" : nil }
         return item.price
     }
 }

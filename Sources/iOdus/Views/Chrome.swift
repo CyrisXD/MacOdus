@@ -261,6 +261,29 @@ extension View {
     }
 }
 
+/// A ScrollView without indicators, or in `--snapshot` the content laid out
+/// flat and clipped from its start (ImageRenderer cannot draw a ScrollView).
+/// `margin` stands in for the scroll view's horizontal content margins there.
+struct SnapshotScroll<Content: View>: View {
+    @Environment(\.snapshotMode) private var snapshotMode
+    let axis: Axis.Set
+    var margin: CGFloat = 0
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if snapshotMode {
+            let horizontal = axis == .horizontal
+            content()
+                .padding(.horizontal, horizontal ? margin : 0)
+                .fixedSize(horizontal: horizontal, vertical: !horizontal)
+                .frame(maxWidth: .infinity, maxHeight: horizontal ? nil : .infinity, alignment: .topLeading)
+                .clipped()
+        } else {
+            ScrollView(axis, showsIndicators: false, content: content)
+        }
+    }
+}
+
 struct FocusScroll<Content: View>: View {
     @Environment(\.snapshotMode) private var snapshotMode
     let focus: Int?
