@@ -85,7 +85,10 @@ static BOOL software_chain_enabled(void)
                      && nt->OptionalHeader.CheckSum == 0x0afc4fc1)
                     || (nt->FileHeader.TimeDateStamp == 0x6b05e3c7     /* build 498592, 2026-11-30 */
                      && nt->OptionalHeader.SizeOfImage == 0x0b418000
-                     && nt->OptionalHeader.CheckSum == 0x0afd8890))) mode = 2;
+                     && nt->OptionalHeader.CheckSum == 0x0afd8890)
+                    || (nt->FileHeader.TimeDateStamp == 0x6b05e3b4     /* iOdus: the Game Pass edition of build 498592 */
+                     && nt->OptionalHeader.SizeOfImage == 0x0b405000
+                     && nt->OptionalHeader.CheckSum == 0))) mode = 2;
         }
         {
             UNICODE_STRING stats_name = RTL_CONSTANT_STRING(L"WINE_SOFTWARE_EXCEPTION_STATS");
