@@ -30,6 +30,46 @@ final class SocialStoreTests: XCTestCase {
         XCTAssertEqual(products.map(\.price), ["Included", "$19.99", nil])
     }
 
+    func testGamePassListSkipsTheHeaderAndAllowsAnEmptyList() throws {
+        let full = #"[{"siglId":"x","title":"All PC Games"},{"id":"9nkx70bbcdrn"},{"id":"9NKX70BBCDRN"},{"id":"bad"},{"id":"9PNSZ7GMWCQZ"}]"#
+        XCTAssertEqual(try StoreCatalog.gamePassIDs(from: Data(full.utf8)), ["9NKX70BBCDRN", "9PNSZ7GMWCQZ"])
+        // "Leaving soon" between departures: only the header.
+        let empty = #"[{"siglId":"x","title":"Leaving soon"}]"#
+        XCTAssertEqual(try StoreCatalog.gamePassIDs(from: Data(empty.utf8)), [])
+        XCTAssertThrowsError(try StoreCatalog.gamePassIDs(from: Data(#"[{"id":"9NKX70BBCDRN"}]"#.utf8)))
+    }
+
+    func testBrowseFiltersAndSorts() {
+        let items = ["Starfield", "Forza Horizon™ 5", "DOOM Eternal", "Forza Motorsport"]
+            .enumerated().map { StoreItem(id: "9N00000000\($0.offset)", title: $0.element) }
+        XCTAssertEqual(StoreCatalog.browse(items, query: "", alphabetical: false).map(\.title), items.map(\.title))
+        XCTAssertEqual(StoreCatalog.browse(items, query: "forza horizon 5", alphabetical: false).map(\.title),
+                       ["Forza Horizon™ 5"])
+        XCTAssertEqual(StoreCatalog.browse(items, query: " FORZA ", alphabetical: true).map(\.title),
+                       ["Forza Horizon™ 5", "Forza Motorsport"])
+        XCTAssertEqual(StoreCatalog.browse(items, query: "", alphabetical: true).first?.title, "DOOM Eternal")
+    }
+
+    @MainActor
+    func testSeeAllTileOpensTheWholeList() {
+        let model = AppModel()
+        let items = (0..<3).map { StoreItem(id: "9N000000000\($0)", title: "Game \($0)", gamePass: true) }
+        model.storeRows = [StoreRow(id: "all", title: "All", items: items, all: items.map(\.id) + ["9N0000000009"])]
+        model.storeIndex = [0]
+        model.storeFocus = .rows
+        for _ in 0..<5 { model.moveStore(.right) }
+        XCTAssertEqual(model.storeIndex[0], 3, "Right stops on the See all tile after the last game.")
+        model.confirmStore()
+        XCTAssertEqual(model.storeBrowse?.id, "all")
+        XCTAssertEqual(model.storeFocus, .results)
+        XCTAssertEqual(model.storeResults.map(\.id), items.map(\.id), "The row's games show before the rest load.")
+        model.setStoreSearch("game 2")
+        XCTAssertEqual(model.storeResults.map(\.title), ["Game 2"])
+        model.closeStoreBrowse()
+        XCTAssertNil(model.storeBrowse)
+        XCTAssertFalse(model.showsStoreResults)
+    }
+
     func testPlayerProfileDecodesTheBackendShape() throws {
         let json = ##"{"xuid":"2533274800000001","gamertag":"Player One","gamerscore":"48215","online":true,"presence":"YouTube","counts":{"friends":10,"followers":14,"following":1},"tenure":"11","colors":{"primary":"#54A81B"},"isSelf":true}"##
         let profile = try JSONDecoder().decode(PlayerProfile.self, from: Data(json.utf8))
@@ -44,6 +84,13 @@ final class SocialStoreTests: XCTestCase {
         let catalog = StoreCatalog(session: .shared, market: "US")
         let recent = try await catalog.recentGamePass()
         let trending = try await catalog.trending()
+        let all = try await catalog.gamePassList(StoreCatalog.allPCGamePass)
+        _ = try await catalog.gamePassList(StoreCatalog.comingToGamePass)
+        _ = try await catalog.gamePassList(StoreCatalog.leavingGamePass)
+        XCTAssertGreaterThan(all.count, recent.count)
+        // A "See all" page loads every game of the list in one go.
+        let allItems = try await catalog.items(all.map { ($0, nil as String?) }, gamePass: true)
+        XCTAssertGreaterThan(allItems.count, all.count * 9 / 10)
         XCTAssertFalse(recent.isEmpty)
         XCTAssertFalse(trending.isEmpty)
         let results = try await catalog.items(catalog.search("forza"))

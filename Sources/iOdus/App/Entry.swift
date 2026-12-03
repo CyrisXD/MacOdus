@@ -166,6 +166,10 @@ enum Snapshot {
                 bio: "Fishing at night. Do not ask about the lighthouse.", location: "Harbor",
                 tenure: "9", counts: PlayerProfile.Counts(friends: 42, followers: 18, following: 7)))
         case "store": model.stack = [.home, .store]
+        case "storeall":
+            model.stack = [.home, .store]
+            model.openStoreBrowse(model.storeRows[0])
+            model.storeResultIndex = 2
         case "controllers": model.statusPanel = .controllers
         case "messages": model.stack = [.home, .messages]
         case "conversation":
