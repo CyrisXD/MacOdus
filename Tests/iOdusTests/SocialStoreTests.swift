@@ -51,6 +51,27 @@ final class SocialStoreTests: XCTestCase {
     }
 
     @MainActor
+    func testGamePageMediaStripTakesTheFocusBelowTheButtons() {
+        let model = AppModel()
+        model.startDemo()
+        let id = model.games[0].id
+        model.openDetail(id)
+        model.storeDetails[id] = MockLibrary.storeDetails
+        model.move(.down)
+        XCTAssertEqual(model.detailMediaIndex, 0)
+        model.move(.right)
+        model.confirm()
+        XCTAssertEqual(model.storeMedia, 1, "A on a screenshot opens the viewer.")
+        model.move(.right)
+        XCTAssertEqual(model.storeMedia, 2)
+        model.back()
+        XCTAssertNil(model.storeMedia)
+        XCTAssertEqual(model.stack.last, .detail(id), "B closes the viewer, not the page.")
+        model.move(.up)
+        XCTAssertNil(model.detailMediaIndex)
+    }
+
+    @MainActor
     func testSeeAllTileOpensTheWholeList() {
         let model = AppModel()
         let items = (0..<3).map { StoreItem(id: "9N000000000\($0)", title: "Game \($0)", gamePass: true) }

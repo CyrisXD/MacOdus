@@ -274,7 +274,7 @@ extension AppModel {
     }
 
     func tapStoreMedia(_ index: Int) {
-        storeItemIndex = index + 1
+        if case .detail = screen { detailMediaIndex = index } else { storeItemIndex = index + 1 }
         storeMedia = index
     }
 

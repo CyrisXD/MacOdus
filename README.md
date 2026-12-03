@@ -257,6 +257,8 @@ The Xbox runtime keeps the cloud saves of a game in the prefix of its runtime:
   the screenshots. A on the trailer plays it, and A on a screenshot shows it
   full screen; left and right change the picture, and B closes it. The page
   links to xbox.com, because iOdus cannot buy games.
+  A game page shows the same facts, description, and strip; down moves to
+  the strip.
 
 ## Cloud streaming
 
