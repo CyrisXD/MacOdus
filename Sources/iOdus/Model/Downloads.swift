@@ -168,6 +168,11 @@ final class DownloadManager {
         }
     }
 
+    /// Applies the limit from Settings to the running download at once.
+    func applyDownloadLimit() {
+        process?.send(#"{"schema":1,"command":"set-download-limit","kibPerSecond":\#(AppSettings.downloadLimitKiB)}"#)
+    }
+
     /// At app quit: stop the running download so that it can resume later.
     func stopForQuit() {
         if let id = runningID {
@@ -221,6 +226,7 @@ final class DownloadManager {
         let args = ["streaming", task.id, task.destination,
                     "--parallel", String(parallel), "--market", market,
                     "--selected-content-id", task.contentId,
+                    "--download-limit-kib", String(AppSettings.downloadLimitKiB),
                     "--progress-json", "--control-stdin"]
         let process = StreamingProcess(url: cli.url, arguments: args)
         lastSequence = -1
