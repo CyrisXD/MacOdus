@@ -285,7 +285,7 @@ struct StoreItemView: View {
             .padding(.horizontal, Theme.sidePadding * s)
             .padding(.bottom, 130 * s)
             if let shown = model.storeMedia, shown < media.count {
-                StoreMediaViewer(media: media, index: shown, scale: s)
+                StoreMediaViewer(media: media, index: shown, scale: s) { model.tapStoreMedia($0) }
             }
         }
     }
@@ -301,30 +301,44 @@ struct StoreItemView: View {
         return parts.joined(separator: " · ")
     }
 
+    /// A scroll view, so that a touchpad scrolls it smoothly. The controller
+    /// moves the focus, and the strip scrolls to keep the focused picture in view.
     private func mediaStrip(_ media: [StoreMedia], _ s: CGFloat) -> some View {
         let height: CGFloat = 150 * s, width = height * 16 / 9, gap: CGFloat = 16 * s
+        let side = Theme.sidePadding * s
         let focused = model.storeItemIndex - 1
-        let shift = max(0, focused - 3)
-        return HStack(spacing: gap) {
-            ForEach(Array(media.enumerated()), id: \.offset) { i, entry in
-                RemoteImage(url: entry.picture.map { ImageStore.sized($0, width: 480) }) {
-                    Color.white.opacity(0.08)
-                }
-                .overlay {
-                    if case .trailer = entry {
-                        Image(systemName: "play.circle.fill")
-                            .font(.system(size: 54 * s))
-                            .foregroundStyle(.white, .black.opacity(0.45))
+        return ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: gap) {
+                    ForEach(Array(media.enumerated()), id: \.offset) { i, entry in
+                        RemoteImage(url: entry.picture.map { ImageStore.sized($0, width: 480) }) {
+                            Color.white.opacity(0.08)
+                        }
+                        .overlay {
+                            if case .trailer = entry {
+                                Image(systemName: "play.circle.fill")
+                                    .font(.system(size: 54 * s))
+                                    .foregroundStyle(.white, .black.opacity(0.45))
+                            }
+                        }
+                        .frame(width: width, height: height)
+                        .clipped()
+                        .focusFrame(model.storeMedia == nil && focused == i, scale: s, radius: 4)
+                        .onTapGesture { model.tapStoreMedia(i) }
+                        .id(i)
                     }
                 }
-                .frame(width: width, height: height)
-                .clipped()
-                .focusFrame(model.storeMedia == nil && focused == i, scale: s, radius: 4)
-                .onTapGesture { model.tapStoreMedia(i) }
+                .padding(.vertical, 16 * s)    // Room for the focus ring
+            }
+            // From edge to edge of the window; the first picture lines up with the text.
+            .contentMargins(.horizontal, side, for: .scrollContent)
+            .padding(.horizontal, -side)
+            .frame(height: height + 32 * s)
+            .onChange(of: focused) { _, focused in
+                guard focused >= 0 else { return }
+                withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(focused, anchor: .center) }
             }
         }
-        .offset(x: -CGFloat(shift) * (width + gap))
-        .animation(.easeOut(duration: 0.18), value: shift)
     }
 
     private var priceLine: String {
@@ -334,25 +348,32 @@ struct StoreItemView: View {
     }
 }
 
-/// The trailer or a screenshot over the whole window. Left and right change
-/// the item; B closes the viewer.
+/// The trailer or a screenshot over the whole window. A touchpad swipe or
+/// left and right change the item; B closes the viewer.
 struct StoreMediaViewer: View {
     let media: [StoreMedia]
     let index: Int
     let scale: CGFloat
+    let onSwipe: (Int) -> Void
+    @State private var position: Int?
 
     var body: some View {
         let s = scale
         ZStack(alignment: .bottom) {
             Color.black
-            switch media[index] {
-            case .trailer(let url, _):
-                TrailerPlayer(url: url).id(url)
-            case .screenshot(let url):
-                RemoteImage(url: ImageStore.sized(url, width: 1920)) { Color.black }
-                    .aspectRatio(16 / 9, contentMode: .fit)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 0) {
+                    ForEach(media.indices, id: \.self) { i in
+                        page(i)
+                            .containerRelativeFrame([.horizontal, .vertical])
+                            .id(i)
+                    }
+                }
+                .scrollTargetLayout()
             }
-            Text("\(index + 1) / \(media.count)")
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $position)
+            Text("\((position ?? index) + 1) / \(media.count)")
                 .font(.system(size: 18 * s, weight: .semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14 * s)
@@ -361,6 +382,29 @@ struct StoreMediaViewer: View {
                 .padding(.bottom, 110 * s)
         }
         .ignoresSafeArea()
+        .onAppear { position = index }
+        // The controller moves the model; a swipe moves the scroll view.
+        .onChange(of: index) { _, index in
+            guard position != index else { return }
+            withAnimation(.easeOut(duration: 0.3)) { position = index }
+        }
+        .onChange(of: position) { _, position in
+            if let position, position != index { onSwipe(position) }
+        }
+    }
+
+    @ViewBuilder
+    private func page(_ i: Int) -> some View {
+        switch media[i] {
+        case .trailer(let url, _):
+            TrailerPlayer(url: url, playing: (position ?? index) == i)
+        case .screenshot(let url):
+            // The strip's thumbnail (already loaded) until the full picture arrives.
+            RemoteImage(url: ImageStore.sized(url, width: 1920)) {
+                RemoteImage(url: ImageStore.sized(url, width: 480)) { Color.black }
+            }
+            .aspectRatio(16 / 9, contentMode: .fit)
+        }
     }
 }
 
@@ -370,15 +414,18 @@ struct StoreMediaViewer: View {
 /// and without it VideoPlayer aborts in a SwiftPM build (AVKit is not loaded).
 struct TrailerPlayer: NSViewRepresentable {
     let url: URL
+    var playing = true
 
     func makeNSView(context: Context) -> AVPlayerView {
         let view = AVPlayerView()
         view.player = AVPlayer(url: url)
-        view.player?.play()
         return view
     }
 
-    func updateNSView(_ view: AVPlayerView, context: Context) {}
+    /// Plays while the trailer is the page on screen.
+    func updateNSView(_ view: AVPlayerView, context: Context) {
+        if playing { view.player?.play() } else { view.player?.pause() }
+    }
 
     static func dismantleNSView(_ view: AVPlayerView, coordinator: ()) {
         view.player?.pause()
