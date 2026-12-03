@@ -59,6 +59,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             // A build from `swift build` has no bundle icon, so set the Dock icon here.
             if let icon = AppIconView.image(size: 512) { NSApp.applicationIconImage = icon }
+            #if DEBUG
+            DevRemote.install()
+            #endif
         }
         NSApp.activate(ignoringOtherApps: true)
         let args = CommandLine.arguments
