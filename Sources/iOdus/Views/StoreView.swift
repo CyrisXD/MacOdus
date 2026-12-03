@@ -75,7 +75,7 @@ struct StoreView: View {
                 if model.showsStoreResults {
                     results(s, width: geo.size.width - Theme.sidePadding * 2 * s, height: geo.size.height)
                 } else {
-                    rows(s, width: geo.size.width - Theme.sidePadding * 2 * s)
+                    rows(s)
                 }
                 Spacer(minLength: 0)
             }
@@ -90,7 +90,7 @@ struct StoreView: View {
     }
 
     @ViewBuilder
-    private func rows(_ s: CGFloat, width: CGFloat) -> some View {
+    private func rows(_ s: CGFloat) -> some View {
         switch model.storeState {
         case .loading where model.storeRows.isEmpty:
             HStack(spacing: 14 * s) {
@@ -104,43 +104,78 @@ struct StoreView: View {
                 .font(.system(size: 22 * s))
                 .foregroundStyle(Theme.textSecondary)
         default:
-            // Show the focused row and the rows below it.
-            let first = max(0, min(model.storeRow, model.storeRows.count - 2))
-            VStack(alignment: .leading, spacing: 30 * s) {
-                ForEach(Array(model.storeRows.enumerated()).dropFirst(first), id: \.element.id) { r, row in
-                    VStack(alignment: .leading, spacing: 14 * s) {
-                        Text(row.title)
-                            .font(.system(size: 24 * s, weight: .semibold))
-                        tileRow(row, r, s, width: width)
+            // A scroll view, so that a touchpad scrolls the page smoothly. The
+            // controller moves the focus, and the page scrolls the focused row to the top.
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 30 * s) {
+                        ForEach(Array(model.storeRows.enumerated()), id: \.element.id) { r, row in
+                            VStack(alignment: .leading, spacing: 14 * s) {
+                                Text(row.title)
+                                    .font(.system(size: 24 * s, weight: .semibold))
+                                    .padding(.horizontal, Theme.sidePadding * s)
+                                tileRow(row, r, s)
+                            }
+                            .id(r)
+                        }
                     }
                 }
+                // Room for the focus ring at the top; at the bottom the last row
+                // can scroll clear of the button hints.
+                .contentMargins(.top, 34 * s, for: .scrollContent)
+                .contentMargins(.bottom, 120 * s, for: .scrollContent)
+                .padding(.top, -34 * s)
+                // The rows fade out under the search box and behind the button hints.
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.02),
+                                             .init(color: .black, location: 0.82), .init(color: .clear, location: 0.97)],
+                                     startPoint: .top, endPoint: .bottom))
+                // From edge to edge of the window, so that the rows are not cut at the side
+                // padding. After the mask: a mask outside the padding would cut them again.
+                .padding(.horizontal, -Theme.sidePadding * s)
+                .onChange(of: model.storeRow) { _, r in
+                    withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(r, anchor: .top) }
+                }
+                // Back from a game page: the focused row where it was.
+                .onAppear { proxy.scrollTo(model.storeRow, anchor: .top) }
             }
         }
     }
 
-    private func tileRow(_ row: StoreRow, _ r: Int, _ s: CGFloat, width: CGFloat) -> some View {
+    /// A scroll view, so that a touchpad scrolls the row smoothly. The row
+    /// scrolls just enough to keep the focused tile in view.
+    private func tileRow(_ row: StoreRow, _ r: Int, _ s: CGFloat) -> some View {
         let tile: CGFloat = 230 * s, gap: CGFloat = 18 * s
+        let side = Theme.sidePadding * s
         let focusedIndex = r < model.storeIndex.count ? model.storeIndex[r] : 0
-        let visible = max(1, Int(width / (tile + gap)))
-        let shift = max(0, focusedIndex - visible + 2)
-        return HStack(spacing: gap) {
-            ForEach(Array(row.items.enumerated()), id: \.element.id) { i, item in
-                StoreTile(item: item, inLibrary: model.inLibrary(item.id), scale: s)
-                    .frame(width: tile, height: tile)
-                    .focusFrame(model.storeFocus == .rows && model.storeRow == r && focusedIndex == i, scale: s)
-                    .onTapGesture { model.tapStoreTile(row: r, index: i) }
+        return ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: gap) {
+                    ForEach(Array(row.items.enumerated()), id: \.element.id) { i, item in
+                        StoreTile(item: item, inLibrary: model.inLibrary(item.id), scale: s)
+                            .frame(width: tile, height: tile)
+                            .focusFrame(model.storeFocus == .rows && model.storeRow == r && focusedIndex == i, scale: s)
+                            .onTapGesture { model.tapStoreTile(row: r, index: i) }
+                            .id(i)
+                    }
+                    if row.hasMore {
+                        SeeAllTile(count: row.all.count, scale: s)
+                            .frame(width: tile, height: tile)
+                            .focusFrame(model.storeFocus == .rows && model.storeRow == r && focusedIndex == row.items.count,
+                                        scale: s)
+                            .onTapGesture { model.tapStoreTile(row: r, index: row.items.count) }
+                            .id(row.items.count)
+                    }
+                }
+                .padding(.vertical, 14 * s)    // Room for the focus ring
             }
-            if row.hasMore {
-                SeeAllTile(count: row.all.count, scale: s)
-                    .frame(width: tile, height: tile)
-                    .focusFrame(model.storeFocus == .rows && model.storeRow == r && focusedIndex == row.items.count,
-                                scale: s)
-                    .onTapGesture { model.tapStoreTile(row: r, index: row.items.count) }
+            // The first tile lines up with the titles.
+            .contentMargins(.horizontal, side, for: .scrollContent)
+            .padding(.vertical, -14 * s)
+            .onChange(of: focusedIndex) { _, i in
+                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(i) }
             }
+            .onAppear { proxy.scrollTo(focusedIndex) }
         }
-        .offset(x: -CGFloat(shift) * (tile + gap))
-        .animation(.easeOut(duration: 0.18), value: shift)
-        .frame(width: width, alignment: .leading)
     }
 
     @ViewBuilder
