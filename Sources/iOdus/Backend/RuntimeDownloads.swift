@@ -51,7 +51,7 @@ struct RuntimeDownload: Sendable, Equatable, Identifiable {
     var baseID: String? = nil
     /// D3DMetal from a D3DMetal package instead of the installed GPTK.
     var d3dmetal: D3DMetalPackage? = nil
-    /// The oldest macOS major version that can run it (D3DMetal 4: macOS 27).
+    /// The oldest macOS major version that can run it (D3DMetal 4: macOS 26).
     var minimumMacOS: Int? = nil
     /// A native arm64 runtime from three archives (url, sha256 and size are the engine's).
     var fex: FEXPackage? = nil
@@ -105,7 +105,9 @@ struct RuntimeDownload: Sendable, Equatable, Identifiable {
                                       sha256: base.sha256, size: base.size, unpackedBytes: base.unpackedBytes)
         variant.baseID = base.id
         variant.d3dmetal = d3dmetal
-        variant.minimumMacOS = 27
+        // Apple: D3DMetal 4 runs on macOS 15+; only its Metal 4 backend needs 27,
+        // and the runtime turns that off (D3DM_MTL4=0). Tested on 26.6 (Forza Horizon 6).
+        variant.minimumMacOS = 26
         return variant
     }
 
