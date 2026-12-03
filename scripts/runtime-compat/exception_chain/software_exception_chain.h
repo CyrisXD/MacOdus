@@ -24,6 +24,7 @@ LONG __wine_software_exception_chain_configuration[4] = {-1, -1, -1, -1};
 #define software_alu_enabled __wine_software_exception_chain_configuration[3]
 #include "guaranteed_ud.h"
 static LONG software_legacy_d5;
+static BOOL software_chain_validated;   /* iOdus: a build MacGameFix played with the chain */
 
 /* The fast path reads every group below; equality of two incomplete contexts
  * does not make absent fields valid. An unsupported context uses normal dispatch. */
@@ -72,20 +73,28 @@ static BOOL software_chain_enabled(void)
                 && RtlEqualUnicodeString(&base, &probe, TRUE)) mode = 1;
             if (chain_set && value.Length == 11 * sizeof(WCHAR) && !memcmp(buffer, L"probe-clean", value.Length)
                 && RtlEqualUnicodeString(&base, &probe, TRUE)) mode = 3;
-            /* Header guard is additional to deployment's full executable SHA256.
-             * No fixed instruction RVA is used by this optimization.
-             * The guarded FH6 build has the chain by default: the variable
-             * absent or "1" turns it on, any other value ("0") leaves it off. */
+            /* No fixed instruction RVA is used by this optimization, so in iOdus every
+             * forzahorizon6.exe gets the chain, not only the builds MacGameFix validated
+             * (a game update would otherwise turn it off). software_chain_validated says
+             * whether this build is one of them, for the status line. The variable absent
+             * or "1" turns it on, any other value ("0") leaves it off. */
             if ((chain_status == STATUS_VARIABLE_NOT_FOUND
                  || (chain_set && value.Length == 1 * sizeof(WCHAR) && buffer[0] == '1'))
                 && RtlEqualUnicodeString(&base, &game, TRUE)
-                && nt->FileHeader.Machine == IMAGE_FILE_MACHINE_AMD64
-                && ((nt->FileHeader.TimeDateStamp == 0x6aea6132        /* the first validated build */
+                && nt->FileHeader.Machine == IMAGE_FILE_MACHINE_AMD64)
+            {
+                mode = 2;
+                software_chain_validated =
+                    (nt->FileHeader.TimeDateStamp == 0x6aea6132        /* the first validated build */
                      && nt->OptionalHeader.SizeOfImage == 0x0b3fd000
                      && nt->OptionalHeader.CheckSum == 0x0afc4fc1)
                     || (nt->FileHeader.TimeDateStamp == 0x6b05e3c7     /* build 498592, 2026-11-30 */
                      && nt->OptionalHeader.SizeOfImage == 0x0b418000
-                     && nt->OptionalHeader.CheckSum == 0x0afd8890))) mode = 2;
+                     && nt->OptionalHeader.CheckSum == 0x0afd8890)
+                    || (nt->FileHeader.TimeDateStamp == 0x6b05e3b4     /* the Game Pass edition of build 498592 */
+                     && nt->OptionalHeader.SizeOfImage == 0x0b405000
+                     && nt->OptionalHeader.CheckSum == 0);
+            }
         }
         {
             UNICODE_STRING stats_name = RTL_CONSTANT_STRING(L"WINE_SOFTWARE_EXCEPTION_STATS");

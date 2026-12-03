@@ -95,7 +95,7 @@ static int chain_install(const char **why)
     *why = "in place";
     if (chain_installed) return 1;
     chain_thunk = chain_thunk_call;
-    if (!software_chain_enabled()) { *why = "not a known Forza Horizon 6 build, or WINE_SOFTWARE_EXCEPTION_CHAIN is off"; return 0; }
+    if (!software_chain_enabled()) { *why = "not Forza Horizon 6, or WINE_SOFTWARE_EXCEPTION_CHAIN is off"; return 0; }
     if (!base || !(nt = RtlImageNtHeader(base))) { *why = "no ntdll.dll to look at"; return 0; }
     sec = IMAGE_FIRST_SECTION(nt);
     for (i = 0; i < nt->FileHeader.NumberOfSections; i++, sec++) {
@@ -126,7 +126,11 @@ static int chain_install(const char **why)
     before = *word; after = before;
     ((BYTE *)&after)[0] = 0xe8; memcpy((BYTE *)&after + 1, &rel, 4); ((BYTE *)&after)[5] = 0x90; ((BYTE *)&after)[6] = 0x90;
     if (InterlockedCompareExchange64(word, after, before) != before) *why = "ntdll.dll's call changed under the hook";
-    else chain_installed = 1;
+    else {
+        chain_installed = 1;
+        if (!software_chain_validated)
+            *why = "in place (a game build MacGameFix has not tested: if the game crashes, set WINE_SOFTWARE_EXCEPTION_CHAIN=0)";
+    }
     VirtualProtect(site, 8, old, &old);
     FlushInstructionCache(GetCurrentProcess(), site, 8);
     return chain_installed;
