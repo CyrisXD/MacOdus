@@ -927,6 +927,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
                         exe ? (unsigned long)exe->OptionalHeader.CheckSum : 0);
                 fclose(f);
             }
+            if (strcmp(why, "not Forza Horizon 6, or WINE_SOFTWARE_EXCEPTION_CHAIN is off")) fprintf(stderr, "iOdus d3d12: exception chain: %s\n", why);
         }
         LOG("loaded in front of the real d3d12.dll");
     }
