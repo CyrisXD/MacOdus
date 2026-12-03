@@ -29,6 +29,8 @@ enum DevRemote {
         case "skipsetup": model.setup = nil
         case "store": model.openStore()
         default:
+            if command.hasPrefix("open:"), let game = model.games.first(where: {
+                $0.title.localizedCaseInsensitiveContains(command.dropFirst(5)) }) { model.openDetail(game.id) }
             if command.hasPrefix("capture:") { capture(to: String(command.dropFirst(8))) }
             if command.hasPrefix("gamerpic:"), let tiff = model.gamerpic?.tiffRepresentation,
                let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
