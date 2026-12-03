@@ -380,8 +380,8 @@ struct StoreItemView: View {
                         .joined(separator: " · "))
                     .font(.system(size: 20 * s))
                     .foregroundStyle(Theme.textSecondary)
-                if let details, !facts(details).isEmpty {
-                    Text(facts(details))
+                if let details, !details.facts.isEmpty {
+                    Text(details.facts)
                         .font(.system(size: 18 * s, weight: .medium))
                 }
                 Text(priceLine)
@@ -426,7 +426,9 @@ struct StoreItemView: View {
                     // the layout, so the page keeps the width of the window.
                     Color.clear
                         .frame(height: 150 * s)
-                        .overlay(alignment: .leading) { mediaStrip(media, s) }
+                        .overlay(alignment: .leading) {
+                            StoreMediaStrip(media: media, focused: model.storeItemIndex - 1, scale: s)
+                        }
                         .padding(.top, 10 * s)
                 }
             }
@@ -439,23 +441,26 @@ struct StoreItemView: View {
         }
     }
 
-    /// "Action · Adventure · 2025 · PEGI 7 · ★ 3.9 (3,333)"
-    private func facts(_ details: StoreDetails) -> String {
-        var parts = Array(details.genres.prefix(3))
-        if let released = details.released { parts.append(String(Calendar.current.component(.year, from: released))) }
-        if let age = details.ageRating { parts.append(age) }
-        if let rating = details.rating {
-            parts.append("\u{2605} \(String(format: "%.1f", rating)) (\(details.ratingCount.grouped))")
-        }
-        return parts.joined(separator: " · ")
+    private var priceLine: String {
+        if item.gamePass { return "Included with Game Pass" }
+        if let price = item.price { return price == "Free" ? "Free" : "Price: \(price)" }
+        return "Microsoft Store"
     }
+}
 
-    /// A scroll view, so that a touchpad scrolls it smoothly. The controller
-    /// moves the focus, and the strip scrolls to keep the focused picture in view.
-    private func mediaStrip(_ media: [StoreMedia], _ s: CGFloat) -> some View {
+/// The trailer and the screenshots of a Store page or a game page. A scroll
+/// view, so that a touchpad scrolls it smoothly. The controller moves the focus
+/// (-1: none), and the strip scrolls to keep the focused picture in view.
+struct StoreMediaStrip: View {
+    @EnvironmentObject private var model: AppModel
+    let media: [StoreMedia]
+    let focused: Int
+    let scale: CGFloat
+
+    var body: some View {
+        let s = scale
         let height: CGFloat = 150 * s, width = height * 16 / 9, gap: CGFloat = 16 * s
         let side = Theme.sidePadding * s
-        let focused = model.storeItemIndex - 1
         return ScrollViewReader { proxy in
             SnapshotScroll(axis: .horizontal, margin: side) {
                 HStack(spacing: gap) {
@@ -488,12 +493,6 @@ struct StoreItemView: View {
                 withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(focused, anchor: .center) }
             }
         }
-    }
-
-    private var priceLine: String {
-        if item.gamePass { return "Included with Game Pass" }
-        if let price = item.price { return price == "Free" ? "Free" : "Price: \(price)" }
-        return "Microsoft Store"
     }
 }
 

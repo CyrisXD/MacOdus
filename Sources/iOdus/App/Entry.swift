@@ -88,7 +88,9 @@ enum Snapshot {
         model.startDemo()
         switch screen {
         case "library": model.stack = [.home, .library]
-        case "detail": model.stack = [.home, .detail(model.games[0].id)]
+        case "detail":
+            model.storeDetails[model.games[0].id] = MockLibrary.storeDetails
+            model.stack = [.home, .detail(model.games[0].id)]
         case "savebackups", "saverestore":
             let game = model.games[1]
             model.stack = [.home, .detail(game.id)]

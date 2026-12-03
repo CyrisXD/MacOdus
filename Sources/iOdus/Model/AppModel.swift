@@ -207,6 +207,8 @@ final class AppModel: ObservableObject {
     @Published var libraryFocus: LibraryFocus = .grid
     @Published var librarySearch = ""
     @Published var detailIndex = 0
+    /// The focused picture of the game page's media strip, or nil on the buttons.
+    @Published var detailMediaIndex: Int?
     @Published var saveBackupList: [SaveBackup] = []
     @Published var backupIndex = 0
     /// The save locations. Tests set them to temporary folders.
@@ -1170,7 +1172,11 @@ final class AppModel: ObservableObject {
         case .achievementHub:
             openHubTitle()
         case .detail(let id):
-            guard let game = game(id) else { return }
+            guard let game = game(id), storeMedia == nil else { return }
+            if let i = detailMediaIndex {
+                storeMedia = i
+                return
+            }
             let actions = detailActions(for: game)
             guard detailIndex < actions.count else { return }
             detailAction(actions[detailIndex], game: game)
@@ -1345,6 +1351,7 @@ final class AppModel: ObservableObject {
 
     func tapDetail(_ index: Int) {
         detailIndex = index
+        detailMediaIndex = nil
         confirm()
     }
 
@@ -1477,6 +1484,9 @@ final class AppModel: ObservableObject {
 
     func openDetail(_ id: Game.ID) {
         detailIndex = 0
+        detailMediaIndex = nil
+        storeMedia = nil
+        Task { await loadStoreDetails(id) }
         stack.append(.detail(id))
         if let game = game(id) { Task { await resolveCloudEdition(game) } }
     }
@@ -1663,7 +1673,23 @@ final class AppModel: ObservableObject {
     }
 
     private func moveDetail(_ d: Direction) {
+        let media = storeMediaList(currentDetailID ?? "").count
+        if let shown = storeMedia {
+            if d == .left { storeMedia = max(0, shown - 1) }
+            if d == .right { storeMedia = min(media - 1, shown + 1) }
+            return
+        }
+        if let i = detailMediaIndex {
+            switch d {
+            case .up: detailMediaIndex = nil
+            case .left: detailMediaIndex = max(0, i - 1)
+            case .right: detailMediaIndex = min(media - 1, i + 1)
+            default: break
+            }
+            return
+        }
         switch d {
+        case .down where media > 0: detailMediaIndex = 0
         case .left: detailIndex = max(0, detailIndex - 1)
         case .right:
             let count = game(currentDetailID ?? "").map { detailActions(for: $0).count } ?? DetailAction.allCases.count

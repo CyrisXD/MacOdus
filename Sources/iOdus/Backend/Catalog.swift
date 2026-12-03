@@ -37,6 +37,17 @@ struct StoreDetails: Equatable {
         (trailer.map { [StoreMedia.trailer($0, preview: trailerPreview ?? screenshots.first)] } ?? [])
             + screenshots.map(StoreMedia.screenshot)
     }
+
+    /// "Action · Adventure · 2025 · PEGI 7 · ★ 3.9 (3,333)"
+    var facts: String {
+        var parts = Array(genres.prefix(3))
+        if let released { parts.append(String(Calendar.current.component(.year, from: released))) }
+        if let ageRating { parts.append(ageRating) }
+        if let rating {
+            parts.append("\u{2605} \(String(format: "%.1f", rating)) (\(ratingCount.grouped))")
+        }
+        return parts.joined(separator: " · ")
+    }
 }
 
 enum StoreMedia: Equatable {

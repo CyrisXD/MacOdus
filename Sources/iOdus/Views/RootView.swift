@@ -366,8 +366,12 @@ struct RootContent: View {
             return [.init(.a, "Open"), .init(.b, "Back"), .init(.x, "Refresh")]
         case .conversation:
             return [.init(.a, "Send"), .init(.b, "Back")]
-        case .detail:
-            return [.init(.a, "Select"), .init(.b, "Back")]
+        case .detail(let id):
+            if model.storeMedia != nil { return [.init(.b, "Close")] }
+            guard let i = model.detailMediaIndex else { return [.init(.a, "Select"), .init(.b, "Back")] }
+            let media = model.storeMediaList(id)
+            let onTrailer = i < media.count && { if case .trailer = media[i] { return true } else { return false } }()
+            return [.init(.a, onTrailer ? "Play trailer" : "View"), .init(.b, "Back")]
         case .saveBackups:
             return model.saveBackupList.isEmpty ? [.init(.b, "Back")]
                 : [.init(.a, "Restore"), .init(.b, "Back"), .init(.x, "Delete")]
