@@ -224,7 +224,58 @@ extension AppModel {
             return
         }
         storeItems[item.id] = item
+        storeItemIndex = 0
+        storeMedia = nil
         stack.append(.storeItem(item.id))
+        Task { await loadStoreDetails(item.id) }
+    }
+
+    /// Reads the description, pictures, and facts of a Store page once.
+    /// A failure leaves the page as it was: title, art, and the xbox.com button.
+    func loadStoreDetails(_ id: String) async {
+        guard !demo, storeDetails[id] == nil else { return }
+        let catalog = Catalog(session: ImageStore.shared.session)
+        if let details = try? await catalog.details(id: id, market: market) {
+            storeDetails[id] = details
+        }
+    }
+
+    func storeMediaList(_ id: String) -> [StoreMedia] { storeDetails[id]?.media ?? [] }
+
+    func moveStoreItem(_ d: Direction) {
+        guard case .storeItem(let id) = screen else { return }
+        let count = storeMediaList(id).count
+        guard count > 0 else { return }
+        if let shown = storeMedia {
+            switch d {
+            case .left: storeMedia = max(0, shown - 1)
+            case .right: storeMedia = min(count - 1, shown + 1)
+            default: break
+            }
+            return
+        }
+        switch d {
+        case .down where storeItemIndex == 0: storeItemIndex = 1
+        case .up: storeItemIndex = 0
+        case .left where storeItemIndex > 1: storeItemIndex -= 1
+        case .right where storeItemIndex > 0: storeItemIndex = min(count, storeItemIndex + 1)
+        default: break
+        }
+    }
+
+    /// A on the button opens xbox.com; A on a picture or the trailer opens the viewer.
+    func confirmStoreItem(_ id: String) {
+        if storeMedia != nil { return }
+        if storeItemIndex == 0 {
+            openOnXbox(id)
+        } else if storeItemIndex <= storeMediaList(id).count {
+            storeMedia = storeItemIndex - 1
+        }
+    }
+
+    func tapStoreMedia(_ index: Int) {
+        storeItemIndex = index + 1
+        storeMedia = index
     }
 
     func storeItem(_ id: String) -> StoreItem? { storeItems[id] }

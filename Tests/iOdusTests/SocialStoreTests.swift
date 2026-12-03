@@ -70,6 +70,71 @@ final class SocialStoreTests: XCTestCase {
         XCTAssertFalse(model.showsStoreResults)
     }
 
+    func testStoreDetailsParseTheCatalogShape() throws {
+        let json = ##"""
+        {"Products":[{"ProductId":"9NGLST31DG26",
+         "LocalizedProperties":[{"ProductTitle":"Digging","ProductDescription":"  Dig a hole.\n ","ShortDescription":"Short",
+           "DeveloperName":"DoubleBee","PublisherName":"rokaplay",
+           "Images":[{"ImagePurpose":"Screenshot","Uri":"//store-images.s-microsoft.com/image/a"},
+                     {"ImagePurpose":"BoxArt","Uri":"//store-images.s-microsoft.com/image/box"},
+                     {"ImagePurpose":"Screenshot","Uri":"https://evil.example/b"},
+                     {"ImagePurpose":"Screenshot","Uri":"//store-images.s-microsoft.com/image/c"}],
+           "CMSVideos":[{"VideoPurpose":"Gameplay","HLS":"https://cdn-dynmedia-1.microsoft.com/is/content/x/other.m3u8"},
+                        {"VideoPurpose":"HeroTrailer","HLS":"https://cdn-dynmedia-1.microsoft.com/is/content/x/hero.m3u8",
+                         "PreviewImage":{"Uri":"//store-images.s-microsoft.com/image/preview"}}]}],
+         "MarketProperties":[{"OriginalReleaseDate":"2025-12-09T14:00:00.0000000Z",
+           "ContentRatings":[{"RatingSystem":"ESRB","RatingId":"ESRB:E"},{"RatingSystem":"PEGI","RatingId":"PEGI:7"}],
+           "UsageData":[{"AggregateTimeSpan":"7Days","AverageRating":3.7,"RatingCount":12},
+                        {"AggregateTimeSpan":"AllTime","AverageRating":3.9,"RatingCount":3333}]}],
+         "Properties":{"Categories":["Simulation","Family & kids"],
+           "Attributes":[{"Name":"XblCloudSaves"},{"Name":"SinglePlayer"},{"Name":"ConsoleGen9Optimized"}]}}]}
+        """##
+        let details = try XCTUnwrap(Catalog.details(from: Data(json.utf8)))
+        XCTAssertEqual(details.description, "Dig a hole.")
+        XCTAssertEqual(details.screenshots.map(\.absoluteString),
+                       ["https://store-images.s-microsoft.com/image/a", "https://store-images.s-microsoft.com/image/c"],
+                       "Only Store screenshots on the Store image host.")
+        XCTAssertEqual(details.trailer?.lastPathComponent, "hero.m3u8", "The hero trailer comes first.")
+        XCTAssertEqual(details.trailerPreview?.lastPathComponent, "preview")
+        XCTAssertEqual(details.genres, ["Simulation", "Family & kids"])
+        XCTAssertEqual(details.released.map { Calendar(identifier: .gregorian).component(.year, from: $0) }, 2025)
+        XCTAssertEqual(details.ageRating, "PEGI 7")
+        XCTAssertEqual(details.rating, 3.9)
+        XCTAssertEqual(details.ratingCount, 3333)
+        XCTAssertEqual(details.developer, "DoubleBee")
+        XCTAssertEqual(details.features, ["Single player", "Cloud saves"], "In the order of featureNames; unknown names drop.")
+        XCTAssertEqual(details.media.count, 3)
+        XCTAssertNil(try Catalog.details(from: Data(#"{"Products":[]}"#.utf8)))
+    }
+
+    @MainActor
+    func testStorePageMovesBetweenTheButtonTheStripAndTheViewer() {
+        let model = AppModel()
+        model.account = .ready
+        let item = StoreItem(id: "9NGLST31DG26", title: "Digging")
+        model.storeItems[item.id] = item
+        model.stack = [.home, .store, .storeItem(item.id)]
+        model.storeDetails[item.id] = StoreDetails(
+            screenshots: [URL(string: "https://store-images.s-microsoft.com/image/a")!,
+                          URL(string: "https://store-images.s-microsoft.com/image/b")!],
+            trailer: URL(string: "https://cdn-dynmedia-1.microsoft.com/is/content/x/hero.m3u8"))
+        model.moveStoreItem(.right)
+        XCTAssertEqual(model.storeItemIndex, 0, "Right on the button does nothing.")
+        model.moveStoreItem(.down)
+        XCTAssertEqual(model.storeItemIndex, 1, "Down goes to the trailer.")
+        for _ in 0..<5 { model.moveStoreItem(.right) }
+        XCTAssertEqual(model.storeItemIndex, 3, "Right stops on the last screenshot.")
+        model.confirmStoreItem(item.id)
+        XCTAssertEqual(model.storeMedia, 2)
+        model.moveStoreItem(.left)
+        XCTAssertEqual(model.storeMedia, 1, "Left and right page through the viewer.")
+        model.back()
+        XCTAssertNil(model.storeMedia, "B closes the viewer first.")
+        XCTAssertEqual(model.stack.count, 3, "and stays on the Store page.")
+        model.moveStoreItem(.up)
+        XCTAssertEqual(model.storeItemIndex, 0)
+    }
+
     func testPlayerProfileDecodesTheBackendShape() throws {
         let json = ##"{"xuid":"2533274800000001","gamertag":"Player One","gamerscore":"48215","online":true,"presence":"YouTube","counts":{"friends":10,"followers":14,"following":1},"tenure":"11","colors":{"primary":"#54A81B"},"isSelf":true}"##
         let profile = try JSONDecoder().decode(PlayerProfile.self, from: Data(json.utf8))
@@ -93,6 +158,9 @@ final class SocialStoreTests: XCTestCase {
         XCTAssertGreaterThan(allItems.count, all.count * 9 / 10)
         XCTAssertFalse(recent.isEmpty)
         XCTAssertFalse(trending.isEmpty)
+        let details = try await Catalog(session: .shared).details(id: recent[0], market: "US")
+        XCTAssertNotNil(details)
+        XCTAssertFalse(details?.screenshots.isEmpty ?? true)
         let results = try await catalog.items(catalog.search("forza"))
         XCTAssertTrue(results.contains { $0.title.contains("Forza") })
     }
