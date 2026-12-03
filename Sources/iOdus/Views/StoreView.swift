@@ -116,6 +116,8 @@ struct StoreView: View {
                                     .font(.system(size: 24 * s, weight: .semibold))
                                     .lineLimit(1)
                                     .padding(.horizontal, Theme.sidePadding * s)
+                                    // The focus ring grows past the tile; keep it off the heading.
+                                    .padding(.bottom, 8 * s)
                                 tileRow(row, r, s)
                                 caption(row, r, s)
                             }
