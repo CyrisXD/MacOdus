@@ -1474,8 +1474,10 @@ final class AppModel: ObservableObject {
 
     /// The buttons of the game page. Stream shows only for cloud games.
     func detailActions(for game: Game) -> [DetailAction] {
-        // A game that only a publisher launcher can install has no Install button.
-        var actions: [DetailAction] = game.launcher != nil && game.installState == .notInstalled ? [] : [.primary]
+        // A game that only a publisher launcher can install, or that is not out yet, has no Install button.
+        let noInstall = game.installState == .notInstalled
+            && (game.launcher != nil || storeDetails[game.id]?.upcoming == true)
+        var actions: [DetailAction] = noInstall ? [] : [.primary]
         if isCloudGame(game) { actions.append(.stream) }
         actions.append(.achievements)
         if game.installState == .installed { actions.append(.gameSettings) }

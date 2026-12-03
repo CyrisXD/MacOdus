@@ -61,7 +61,13 @@ struct GameDetailView: View {
                         actionButton(action, index: i, s)
                     }
                 }
-                if let launcher = game.launcher, game.installState == .notInstalled {
+                if game.installState == .notInstalled, let details, details.upcoming, let date = details.releaseText {
+                    Label("\(game.title) comes out on \(date). You can install it then.",
+                          systemImage: "calendar")
+                        .font(.system(size: 17 * s))
+                        .foregroundStyle(Theme.textSecondary)
+                        .padding(.top, 8 * s)
+                } else if let launcher = game.launcher, game.installState == .notInstalled {
                     Label("This game installs with \(launcher). iOdus cannot install it.",
                           systemImage: "info.circle")
                         .font(.system(size: 17 * s))
