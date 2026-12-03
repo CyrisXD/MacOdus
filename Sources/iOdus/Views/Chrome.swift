@@ -278,9 +278,50 @@ struct SnapshotScroll<Content: View>: View {
                 .fixedSize(horizontal: horizontal, vertical: !horizontal)
                 .frame(maxWidth: .infinity, maxHeight: horizontal ? nil : .infinity, alignment: .topLeading)
                 .clipped()
+        } else if axis == .horizontal {
+            ScrollView(axis, showsIndicators: false, content: content)
+                .modifier(DragToScroll())
         } else {
             ScrollView(axis, showsIndicators: false, content: content)
         }
+    }
+}
+
+/// A mouse has no sideways wheel, so a horizontal scroll view also scrolls by
+/// click-and-drag, and a flick carries on a little. A click without a drag still
+/// reaches the tile.
+private struct DragToScroll: ViewModifier {
+    @State private var position = ScrollPosition()
+    @State private var geometry: ScrollGeometry?
+    @State private var start: CGFloat?
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { geometry = $1 }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 6)
+                    .onChanged { drag in
+                        guard let geometry else { return }
+                        let from = start ?? geometry.contentOffset.x
+                        start = from
+                        position.scrollTo(x: clamped(from - drag.translation.width))
+                    }
+                    .onEnded { drag in
+                        guard let from = start else { return }
+                        start = nil
+                        withAnimation(.easeOut(duration: 0.4)) {
+                            position.scrollTo(x: clamped(from - drag.predictedEndTranslation.width))
+                        }
+                    }
+            )
+    }
+
+    private func clamped(_ x: CGFloat) -> CGFloat {
+        guard let g = geometry else { return x }
+        let low = -g.contentInsets.leading
+        let high = max(low, g.contentSize.width + g.contentInsets.trailing - g.containerSize.width)
+        return min(max(x, low), high)
     }
 }
 
