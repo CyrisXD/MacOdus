@@ -86,6 +86,14 @@ final class SocialStoreTests: XCTestCase {
         XCTAssertEqual(model.detailActions(for: game).first, .primary)
     }
 
+    func testTrailersPlayFromTheXboxTrailerCDN() throws {
+        let raw = try XCTUnwrap(URL(string: "https://cdn-dynmedia-1.microsoft.com/is/content/microsoftassets/ef7b-AVS.m3u8?packagedStreaming=true"))
+        XCTAssertEqual(Catalog.trailerURL(raw).absoluteString,
+                       "https://cdn.trailers.xboxservices.com/trailers/00000000-0000-0000-0000-000000000000/is/content/microsoftassets/ef7b-AVS.m3u8?packagedStreaming=true")
+        let other = try XCTUnwrap(URL(string: "https://example.xboxservices.com/a.m3u8"))
+        XCTAssertEqual(Catalog.trailerURL(other), other)
+    }
+
     func testAReleaseAtMidnightUTCKeepsItsDay() throws {
         var details = StoreDetails()
         details.released = try XCTUnwrap(ISO8601DateFormatter().date(from: "2027-02-23T00:00:00Z"))
