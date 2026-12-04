@@ -45,6 +45,7 @@ cp "$ROOT/.build/release/iOdus" "$APP/Contents/MacOS/iOdus"
 cp "$BACKEND" "$APP/Contents/MacOS/xodus-cli"
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp "$LOCK" "$APP/Contents/Resources/backend-source.lock.json"
+cp "$ROOT/compat/games.json" "$APP/Contents/Resources/compat-games.json"
 for dll in $DLLS; do cp "$COMPONENTS/$dll" "$APP/Contents/Resources/runtime/"; done
 # The Wine start script, and the PlayFab save proxy that it puts in front of a
 # game's PlayFabGameSave.dll (never copied into a prefix).

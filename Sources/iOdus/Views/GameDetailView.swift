@@ -80,6 +80,12 @@ struct GameDetailView: View {
                         .foregroundStyle(Theme.textSecondary)
                         .padding(.top, 8 * s)
                 }
+                if let note = GameCompat.note(for: game.id) {
+                    Label(note, systemImage: "info.circle")
+                        .font(.system(size: 17 * s))
+                        .foregroundStyle(Theme.textSecondary)
+                        .padding(.top, 8 * s)
+                }
                 if let note = model.runtimeNote(for: game) {
                     Label(note, systemImage: "exclamationmark.triangle")
                         .font(.system(size: 17 * s))

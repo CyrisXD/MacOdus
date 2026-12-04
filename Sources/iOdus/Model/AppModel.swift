@@ -515,6 +515,7 @@ final class AppModel: ObservableObject {
         }
         self.cli = cli
         Task { await loadCloudGames() }
+        Task { await GameRecipes.refresh() }
         downloads.cli = cli
         launcher.cli = cli
         if setup == nil { checkSetupAtStart() }
