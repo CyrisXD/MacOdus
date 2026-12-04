@@ -547,8 +547,8 @@ struct StoreMediaViewer: View {
     @ViewBuilder
     private func page(_ i: Int) -> some View {
         switch media[i] {
-        case .trailer(let url, _):
-            TrailerPlayer(url: url, playing: (position ?? index) == i)
+        case .trailer(let url, let preview):
+            TrailerPage(url: url, preview: preview, playing: (position ?? index) == i, scale: scale)
         case .screenshot(let url):
             // The strip's thumbnail (already loaded) until the full picture arrives.
             RemoteImage(url: ImageStore.sized(url, width: 1920)) {
@@ -566,10 +566,24 @@ struct StoreMediaViewer: View {
 struct TrailerPlayer: NSViewRepresentable {
     let url: URL
     var playing = true
+    var onFail: () -> Void = {}
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var status: NSKeyValueObservation?
+    }
 
     func makeNSView(context: Context) -> AVPlayerView {
         let view = AVPlayerView()
-        view.player = AVPlayer(url: url)
+        let item = AVPlayerItem(url: url)
+        let onFail = onFail
+        // The video server can refuse the stream (for example "Client IP address
+        // forbidden"); the player then only shows a crossed-out play button.
+        context.coordinator.status = item.observe(\.status) { item, _ in
+            if item.status == .failed { DispatchQueue.main.async(execute: onFail) }
+        }
+        view.player = AVPlayer(playerItem: item)
         return view
     }
 
@@ -580,6 +594,35 @@ struct TrailerPlayer: NSViewRepresentable {
 
     static func dismantleNSView(_ view: AVPlayerView, coordinator: ()) {
         view.player?.pause()
+    }
+}
+
+/// The trailer page of the viewer: the player, or its preview picture and a
+/// line that says why it does not play.
+private struct TrailerPage: View {
+    let url: URL
+    let preview: URL?
+    let playing: Bool
+    let scale: CGFloat
+    @State private var failed = false
+
+    var body: some View {
+        if failed {
+            ZStack {
+                RemoteImage(url: preview.map { ImageStore.sized($0, width: 1920) }) { Color.black }
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .opacity(0.35)
+                Label("The trailer could not load. Microsoft's video server did not send it.",
+                      systemImage: "play.slash")
+                    .font(.system(size: 22 * scale, weight: .medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 24 * scale)
+                    .padding(.vertical, 14 * scale)
+                    .background(.black.opacity(0.6), in: Capsule())
+            }
+        } else {
+            TrailerPlayer(url: url, playing: playing) { failed = true }
+        }
     }
 }
 
