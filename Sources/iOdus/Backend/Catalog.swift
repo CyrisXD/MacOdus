@@ -256,7 +256,7 @@ struct Catalog {
         let videos = (localized["CMSVideos"] as? [[String: Any]] ?? [])
             .sorted { ($0["VideoPurpose"] as? String == "HeroTrailer") && ($1["VideoPurpose"] as? String != "HeroTrailer") }
         if let video = videos.first(where: { storeURL($0["HLS"], hostSuffix: "microsoft.com", "xboxservices.com") != nil }) {
-            details.trailer = storeURL(video["HLS"], hostSuffix: "microsoft.com", "xboxservices.com")
+            details.trailer = storeURL(video["HLS"], hostSuffix: "microsoft.com", "xboxservices.com").map(trailerURL)
             details.trailerPreview = storeURL((video["PreviewImage"] as? [String: Any])?["Uri"], hostSuffix: "s-microsoft.com")
         }
         details.genres = properties["Categories"] as? [String]
@@ -280,6 +280,17 @@ struct Catalog {
         let attributes = Set((properties["Attributes"] as? [[String: Any]] ?? []).compactMap { $0["Name"] as? String })
         details.features = featureNames.compactMap { attributes.contains($0.key) ? $0.label : nil }
         return details
+    }
+
+    /// The catalog gives trailers on cdn-dynmedia-1.microsoft.com, which refuses
+    /// requests that do not come from Microsoft's sites ("Client IP address
+    /// forbidden"). xbox.com plays the same files through its trailer CDN.
+    static func trailerURL(_ url: URL) -> URL {
+        guard url.host == "cdn-dynmedia-1.microsoft.com",
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        components.host = "cdn.trailers.xboxservices.com"
+        components.path = "/trailers/00000000-0000-0000-0000-000000000000" + components.path
+        return components.url ?? url
     }
 
     /// "PEGI:7" -> "PEGI 7". PEGI first, then ESRB, then the first rating.
