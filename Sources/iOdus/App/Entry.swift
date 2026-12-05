@@ -69,10 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        MainActor.assumeIsolated {
-            AppModel.shared.downloads.stopForQuit()
-            AppModel.shared.launcher.shutdown()
-        }
+        MainActor.assumeIsolated { QuitSteps.run() }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -288,8 +285,6 @@ enum Snapshot {
     }
 }
 
-/// SIGTERM and SIGHUP (for example a closed Terminal window) stop iOdus in the
-/// same way as a normal quit, so that no download or game is left without an owner.
 /// Small user settings in UserDefaults.
 enum AppSettings {
     static let startFullScreenKey = "startFullScreen"
@@ -347,22 +342,3 @@ enum AppSettings {
     }
 }
 
-enum QuitSignals {
-    nonisolated(unsafe) private static var sources: [DispatchSourceSignal] = []
-
-    static func install() {
-        for number in [SIGTERM, SIGHUP] {
-            signal(number, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
-            source.setEventHandler {
-                MainActor.assumeIsolated {
-                    AppModel.shared.downloads.stopForQuit()
-                    AppModel.shared.launcher.shutdown()
-                }
-                exit(0)
-            }
-            source.resume()
-            sources.append(source)
-        }
-    }
-}
