@@ -31,7 +31,7 @@ final class D3DMetal4RuntimeTests: XCTestCase {
         XCTAssertEqual(beta.id, "crossover-26.3-d3dm4")
         XCTAssertEqual(beta.baseID, RuntimeDownload.crossover.id)
         XCTAssertEqual(beta.url, RuntimeDownload.crossover.url, "The same Wine package")
-        XCTAssertEqual(beta.minimumMacOS, 27)
+        XCTAssertEqual(beta.minimumMacOS, 26)
         XCTAssertTrue(beta.isBeta)
         XCTAssertTrue(beta.name.contains("beta"))
         XCTAssertEqual(GameCompat.requiredRuntime(for: "9nr1r1xwlcnb"), beta.id)
@@ -178,6 +178,22 @@ final class D3DMetal4RuntimeTests: XCTestCase {
         XCTAssertFalse(try runtime.updateD3D12Layer(), "The same layer is not copied again")
     }
 
+    func testANewLayerAlsoReplacesTheCopyInThePrefix() throws {
+        // Wine copies the layer into the prefix's system32 and loads that copy.
+        let runtime = try makeLayerRuntime(environment: layerEnvironment, installed: "OLD LAYER", app: "NEW LAYER")
+        try FileManager.default.createDirectory(at: runtime.d3d12LayerPrefixCopy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("OLD LAYER".utf8).write(to: runtime.d3d12LayerPrefixCopy)
+        XCTAssertTrue(try runtime.updateD3D12Layer())
+        XCTAssertEqual(try String(contentsOf: runtime.d3d12LayerPrefixCopy, encoding: .utf8), "NEW LAYER")
+        XCTAssertFalse(try runtime.updateD3D12Layer())
+    }
+
+    func testAPrefixWithoutACopyGetsNone() throws {
+        let runtime = try makeLayerRuntime(environment: layerEnvironment, installed: "OLD LAYER", app: "NEW LAYER")
+        XCTAssertTrue(try runtime.updateD3D12Layer())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: runtime.d3d12LayerPrefixCopy.path))
+    }
+
     func testTheLayerStaysWhenItIsTheSame() throws {
         let runtime = try makeLayerRuntime(environment: layerEnvironment, installed: "LAYER", app: "LAYER")
         let before = try FileManager.default.attributesOfItem(atPath: runtime.d3d12LayerTarget.path)[.modificationDate] as? Date
@@ -197,5 +213,10 @@ final class D3DMetal4RuntimeTests: XCTestCase {
         let runtime = try makeLayerRuntime(environment: layerEnvironment, installed: "OLD LAYER", app: nil)
         XCTAssertFalse(try runtime.updateD3D12Layer())
         XCTAssertEqual(try String(contentsOf: runtime.d3d12LayerTarget, encoding: .utf8), "OLD LAYER")
+    }
+
+    func testForzaHorizon6NeedsTheVCRuntimeInEveryEdition() {
+        for id in ["9nr1r1xwlcnb", "9N431PX143P8", "9N4XW3N02MNJ"] { XCTAssertTrue(GameCompat.needsVCRuntime(id), id) }
+        XCTAssertFalse(GameCompat.needsVCRuntime("9PJGM0T0827V"), "DIRT 5")
     }
 }

@@ -108,11 +108,13 @@ final class GameLauncher {
                         if case .preparing = self.state { self.state = .preparing(id: id, step: step) }
                     }
                 }
-                // The VC++ runtime that the player chose. A failure does not stop the game.
-                if AppSettings.vcRuntimeWanted, runtime.installsVCRuntime, !VCRuntime.isInstalled(prefix: runtime.prefix) {
-                    state = .preparing(id: id, step: "Installing the Visual C++ runtime")
-                    try? await runtime.installVCRuntime()
-                }
+            }
+            // The VC++ runtime that the player chose or that the game needs, also in a
+            // prefix that was made without it. A failure does not stop the game.
+            if AppSettings.vcRuntimeWanted || GameCompat.needsVCRuntime(id), runtime.installsVCRuntime,
+               !VCRuntime.isInstalled(prefix: runtime.prefix) {
+                state = .preparing(id: id, step: "Installing the Visual C++ runtime")
+                try? await runtime.installVCRuntime()
             }
             // A new build of the runtime: update the prefix without the Wine Mono dialog.
             if runtime.needsWineUpdate() {

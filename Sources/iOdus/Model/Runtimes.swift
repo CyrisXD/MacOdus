@@ -139,8 +139,9 @@ extension AppModel {
         if runtimes.contains(where: { $0.id == required }) {
             return "\(game.title) runs only with \(name). Choose it in Game settings > Runtime."
         }
-        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 {
-            return "\(game.title) runs only with \(name), which needs macOS 27 or later."
+        if let minimum = RuntimeDownload.crossoverD3DMetal4.minimumMacOS,
+           ProcessInfo.processInfo.operatingSystemVersion.majorVersion < minimum {
+            return "\(game.title) runs only with \(name), which needs macOS \(minimum) or later."
         }
         return "\(game.title) runs only with \(name). Download it in Settings > Runtimes > Game runtime."
     }
