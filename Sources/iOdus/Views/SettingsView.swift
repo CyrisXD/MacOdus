@@ -71,6 +71,7 @@ struct SettingsView: View {
         let (symbol, title, detail, action) = content(row)
         let accessory: SettingAccessory = switch row {
         case .fullScreen: .toggle(AppSettings.startFullScreen)
+        case .launchSound: .toggle(AppSettings.launchSound)
         case .updates: .toggle(model.updateChecker.enabled)
         case .prereleases: .toggle(model.updateChecker.prereleases)
         case .downloadLimit, .performance: action.map { .choice($0) } ?? .none
@@ -101,6 +102,8 @@ struct SettingsView: View {
                     "Rescan")
         case .fullScreen:
             return ("arrow.up.left.and.arrow.down.right", "Start in full screen", [], nil)
+        case .launchSound:
+            return ("speaker.wave.2", "Startup sound", ["The sword sound when MacOdus opens."], nil)
         case .performance:
             let mode = AppSettings.performanceOverlay
             let detail: String = switch mode {

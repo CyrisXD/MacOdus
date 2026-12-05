@@ -146,7 +146,7 @@ enum Snapshot {
         case "downloads": model.stack = [.home, .downloads]
         case "settings":
             model.stack = [.home, .settings]
-            model.settingsCategory = SettingsCategory.display.rawValue
+            model.settingsCategory = SettingsCategory.general.rawValue
             model.settingsFocus = .rows
             model.settingsIndex = 0
         case "signout":
@@ -358,6 +358,12 @@ enum AppSettings {
     }
 
     /// Start in full screen. The default is off.
+    /// The sword sound of the launch splash. On unless turned off in Settings > General.
+    static var launchSound: Bool {
+        get { UserDefaults.standard.object(forKey: "launchSound") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "launchSound") }
+    }
+
     static var startFullScreen: Bool {
         get { UserDefaults.standard.bool(forKey: startFullScreenKey) }
         set { UserDefaults.standard.set(newValue, forKey: startFullScreenKey) }

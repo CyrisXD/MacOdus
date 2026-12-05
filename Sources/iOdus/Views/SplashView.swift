@@ -68,6 +68,7 @@ struct SplashView: View {
 
     /// The sword-draw swoosh (peak 0.2 s into the file), started so it lands on the blade slash.
     private func playSword() async {
+        guard AppSettings.launchSound else { return }
         let url = Bundle.main.url(forResource: "splash-sword", withExtension: "mp3")
             ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent()
                 .appendingPathComponent("../../../Resources/splash-sword.mp3").standardizedFileURL

@@ -1163,6 +1163,9 @@ final class AppModel: ObservableObject {
             case .fullScreen:
                 AppSettings.startFullScreen.toggle()
                 objectWillChange.send()
+            case .launchSound:
+                AppSettings.launchSound.toggle()
+                objectWillChange.send()
             case .performance:
                 let old = overlayMode(for: playState.gameID)
                 AppSettings.performanceOverlay = AppSettings.performanceOverlay.next
@@ -1816,7 +1819,7 @@ enum DetailAction: Int, CaseIterable {
 
 enum SettingsRow: Int, CaseIterable {
     case account, installFolder, downloadLimit, rescan, fullScreen, performance, appUpdate, releaseNotes, updates, prereleases, runtime, vcRuntime,
-         backend, exportLogs, about, offlinePC
+         backend, exportLogs, about, offlinePC, launchSound
 }
 
 /// The state of the in-app update (Settings > Updates).
@@ -1841,13 +1844,13 @@ enum AppUpdateState: Equatable {
 /// The categories of the Settings page. Each one has few rows, so that a
 /// category always fits in the window.
 enum SettingsCategory: Int, CaseIterable {
-    case account, games, display, runtimes, updates, about
+    case account, general, games, runtimes, updates, about
 
     var title: String {
         switch self {
         case .account: "Account"
         case .games: "Games"
-        case .display: "Display"
+        case .general: "General"
         case .runtimes: "Runtimes"
         case .updates: "Updates"
         case .about: "About"
@@ -1858,7 +1861,7 @@ enum SettingsCategory: Int, CaseIterable {
         switch self {
         case .account: "person.crop.circle"
         case .games: "gamecontroller"
-        case .display: "display"
+        case .general: "gearshape"
         case .runtimes: "cpu"
         case .updates: "arrow.down.circle"
         case .about: "info.circle"
@@ -1870,7 +1873,7 @@ enum SettingsCategory: Int, CaseIterable {
         switch self {
         case .account: "Your Microsoft account, and play without a connection."
         case .games: "Where games install, and how fast they download."
-        case .display: "How MacOdus and your games look on screen."
+        case .general: "How MacOdus starts, and what shows while you play."
         case .runtimes: "The Wine runtimes that run your games."
         case .updates: "Keep MacOdus up to date."
         case .about: "Version details, and logs for a bug report."
@@ -1881,7 +1884,7 @@ enum SettingsCategory: Int, CaseIterable {
         switch self {
         case .account: [.account, .offlinePC]
         case .games: [.installFolder, .downloadLimit, .rescan]
-        case .display: [.fullScreen, .performance]
+        case .general: [.fullScreen, .launchSound, .performance]
         case .runtimes: [.runtime, .vcRuntime]
         case .updates: [.appUpdate, .releaseNotes, .updates, .prereleases]
         case .about: [.about, .backend, .exportLogs]

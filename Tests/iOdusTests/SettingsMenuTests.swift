@@ -25,8 +25,8 @@ final class SettingsMenuTests: XCTestCase {
         XCTAssertEqual(model.settingsFocus, .categories)
         XCTAssertNil(model.focusedSettingsRow)
         model.move(.down)
-        XCTAssertEqual(model.settingsCategory, SettingsCategory.games.rawValue)
-        XCTAssertEqual(model.settingsRows, [.installFolder, .downloadLimit, .rescan])
+        XCTAssertEqual(model.settingsCategory, SettingsCategory.general.rawValue)
+        XCTAssertEqual(model.settingsRows, [.fullScreen, .launchSound, .performance])
         model.move(.up); model.move(.up)
         XCTAssertEqual(model.settingsCategory, 0, "The list stops at the top")
         for _ in 0..<10 { model.move(.down) }
@@ -35,7 +35,7 @@ final class SettingsMenuTests: XCTestCase {
 
     func testAOrRightGoesIntoTheRowsAndBGoesBackToTheList() {
         let model = model()
-        model.move(.down)                       // Games
+        model.move(.down); model.move(.down)    // Games, below General
         model.confirm()                         // A on the category
         XCTAssertEqual(model.settingsFocus, .rows)
         XCTAssertEqual(model.focusedSettingsRow, .installFolder)
@@ -63,7 +63,7 @@ final class SettingsMenuTests: XCTestCase {
         let model = model()
         let before = AppSettings.startFullScreen
         defer { AppSettings.startFullScreen = before }
-        model.tapSettingsCategory(SettingsCategory.display.rawValue)
+        model.tapSettingsCategory(SettingsCategory.general.rawValue)
         XCTAssertEqual(model.settingsFocus, .categories, "A click on a category only shows its rows")
         model.tapSettings(0)
         XCTAssertEqual(model.focusedSettingsRow, .fullScreen)
