@@ -146,7 +146,7 @@ extension AppModel {
             guard let team = AppUpdater.runningTeamID() else { throw AppUpdateError.noTeam }
             try AppUpdater.checkReplaceable(current)
             let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("iOdus/Updates/\(version)")
+                .appendingPathComponent("MacOdus/Updates/\(version)")
             appUpdate = .downloading(version, 0)
             Task {
                 do {
@@ -164,7 +164,7 @@ extension AppModel {
                     // A game can start during the download.
                     guard playState == .idle else {
                         appUpdate = .available(version)
-                        showToast("Stop the game first. iOdus restarts for the update.", seconds: 5)
+                        showToast("Stop the game first. MacOdus restarts for the update.", seconds: 5)
                         return
                     }
                     appUpdate = .installing(version)

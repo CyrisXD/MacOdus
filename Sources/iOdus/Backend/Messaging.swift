@@ -111,7 +111,7 @@ final class SocialChannel {
 
     static func text(for stage: String?) -> String {
         switch stage {
-        case "social-rate-limited": return "Xbox Live asks iOdus to wait. Try again in a minute."
+        case "social-rate-limited": return "Xbox Live asks MacOdus to wait. Try again in a minute."
         case "social-permission-denied": return "Xbox Live refused the request. Check the privacy settings of your account."
         case "send-text": return "The message is empty or longer than 256 characters."
         case "timeout": return "Xbox Live did not answer in time."

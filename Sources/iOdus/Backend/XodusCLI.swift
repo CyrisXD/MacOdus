@@ -121,7 +121,7 @@ final class XodusCLI: @unchecked Sendable {
         do {
             return try JSONDecoder().decode(T.self, from: Data(line.utf8))
         } catch {
-            throw BackendError.invalidResponse("The backend gave JSON that iOdus cannot read (\(arguments.first ?? "command")).")
+            throw BackendError.invalidResponse("The backend gave JSON that MacOdus cannot read (\(arguments.first ?? "command")).")
         }
     }
 

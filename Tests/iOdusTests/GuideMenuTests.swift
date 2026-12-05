@@ -18,7 +18,7 @@ final class GuideMenuStateTests: XCTestCase {
         XCTAssertEqual(state.items, [.resume, .achievements, .friends, .messages, .settings, .backToApp, .closeGame])
         XCTAssertEqual(state.items.first, .resume, "A at once resumes the game")
         XCTAssertEqual(state.items.map(\.title),
-                       ["Resume", "Achievements", "Friends", "Messages", "Settings", "Back to iOdus", "Close game"])
+                       ["Resume", "Achievements", "Friends", "Messages", "Settings", "Back to MacOdus", "Close game"])
         XCTAssertEqual(GuideMenuItem.allCases.filter(\.opensApp), [.achievements, .friends, .messages, .settings, .backToApp])
     }
 
@@ -99,7 +99,7 @@ final class GuideInputGateTests: XCTestCase {
         for input in all {
             XCTAssertEqual(GuideInputGate.route(input, appActive: true, playing: false, menuOpen: false), .app)
             XCTAssertEqual(GuideInputGate.route(input, appActive: true, playing: true, menuOpen: false), .app,
-                           "With iOdus in front, the Xbox button goes Home as before")
+                           "With MacOdus in front, the Xbox button goes Home as before")
         }
     }
 

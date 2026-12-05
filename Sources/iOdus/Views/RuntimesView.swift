@@ -79,7 +79,7 @@ struct RuntimesView: View {
             return "The FEX runtimes need macOS \(minimum) or later. This Mac has macOS \(macOS)."
         }
         if GameRuntime.signedLoader == nil {
-            return "This copy of iOdus has no signed Wine loader, so it cannot run the FEX runtimes."
+            return "This copy of MacOdus has no signed Wine loader, so it cannot run the FEX runtimes."
         }
         return "No FEX runtime is installed. Download one in Settings > Runtimes."
     }

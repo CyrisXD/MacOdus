@@ -38,7 +38,7 @@ extension XodusCLI {
     /// ~/Library/Logs/iOdus/Offline PC.log: the backend output of the last
     /// failed request, to find the cause. The backend prints no tokens.
     static func logOfflinePCFailure(_ result: CLIResult) {
-        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/iOdus", isDirectory: true)
+        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/MacOdus", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let text = "\(Date().formatted(.iso8601)) exit \(result.status)\n\(result.stderr)\n"
         try? Data(text.utf8).write(to: folder.appendingPathComponent("Offline PC.log"))

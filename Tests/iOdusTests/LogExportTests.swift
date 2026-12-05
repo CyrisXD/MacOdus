@@ -96,7 +96,7 @@ final class LogExportTests: XCTestCase {
         let date = Date(timeIntervalSince1970: 1_793_678_344)
         let zip = try LogExport.export(sources, to: root.appendingPathComponent("Desktop"), date: date)
         XCTAssertEqual(zip.lastPathComponent, LogExport.fileName(date: date))
-        XCTAssertTrue(zip.lastPathComponent.hasPrefix("iOdus-logs-"))
+        XCTAssertTrue(zip.lastPathComponent.hasPrefix("MacOdus-logs-"))
         let unzip = Process()
         unzip.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
         unzip.arguments = ["-Z1", zip.path]

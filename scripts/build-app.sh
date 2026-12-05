@@ -1,7 +1,7 @@
 #!/bin/sh
-# Builds build/iOdus.app: the app, the backend (xodus-cli), the Xbox runtime
+# Builds build/MacOdus.app: the app, the backend (xodus-cli), the Xbox runtime
 # DLLs, the icon, and Info.plist. Signs it with the Developer ID Application
-# identity in the login keychain (else the local "iOdus Local Signing"), with
+# identity in the login keychain (else the local "MacOdus Local Signing", else ad-hoc), with
 # the hardened runtime. With --notarize, Apple notarizes the app and the
 # ticket is stapled to it.
 #
@@ -22,7 +22,7 @@ LOCK=${LOCK:-$HOME/projects/iodus-xodus/nexus/backend-source.lock.json}
 COMPONENTS=${COMPONENTS:-$HOME/projects/iodus-runtime-build/components}
 . "$ROOT/scripts/signing.sh"
 NOTARY_PROFILE=${NOTARY_PROFILE:-iodus-notary}
-APP="$ROOT/build/iOdus.app"
+APP="$ROOT/build/MacOdus.app"
 DLLS="xgameruntime.dll windows.web.dll twinapi.appcore.dll iodus_wintypes.dll api-ms-win-core-psm-appnotify-l1-1-0.dll api-ms-win-core-debug-minidump-l1-1-0.dll d3d11.dll winhttp.dll"
 
 for f in "$BACKEND" "$LOCK" "$ROOT/Resources/AppIcon.icns"; do
@@ -34,13 +34,13 @@ done
 [ -f "$COMPONENTS/highball-d3d12-shim.dll" ] || { echo "Missing: $COMPONENTS/highball-d3d12-shim.dll (scripts/build-runtime.sh)" >&2; exit 1; }
 [ -f "$COMPONENTS/compat/PlayFabGameSave.dll" ] || { echo "Missing: $COMPONENTS/compat/PlayFabGameSave.dll (scripts/build-runtime.sh)" >&2; exit 1; }
 
-echo "== Build iOdus (release)"
+echo "== Build MacOdus (release)"
 swift build -c release --package-path "$ROOT"
 
 echo "== Make the bundle"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/runtime"
-cp "$ROOT/.build/release/iOdus" "$APP/Contents/MacOS/iOdus"
+cp "$ROOT/.build/release/iOdus" "$APP/Contents/MacOS/MacOdus"
 # The same signed binary keeps its code hash, so the Keychain items keep their access.
 cp "$BACKEND" "$APP/Contents/MacOS/xodus-cli"
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
@@ -56,7 +56,7 @@ cp "$COMPONENTS/compat/PlayFabGameSave.dll" "$APP/Contents/Resources/runtime/com
 # The d3d12.dll layer for the D3DMetal 4 beta runtime (RuntimeInstaller.addD3DMetal4).
 cp "$COMPONENTS/highball-d3d12-shim.dll" "$APP/Contents/Resources/runtime/compat/"
 
-# Licenses and sources. iOdus is GPL-3.0; xodus-cli is GPL-3.0 (Xodus); the
+# Licenses and sources. MacOdus is GPL-3.0; xodus-cli is GPL-3.0 (Xodus); the
 # Xbox runtime DLLs are Wine code under the LGPL 2.1 or later. Both licenses
 # require that the user can get the exact source of this build.
 BACKEND_REPO=${BACKEND_REPO:-$HOME/projects/iodus-xodus}
@@ -69,19 +69,19 @@ commit() { git -C "$1" rev-parse HEAD; }
 dirty() { [ -z "$(git -C "$1" status --porcelain)" ] || echo " (with local changes)"; }
 pin() { python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['sources'][sys.argv[2]]['commit'])" "$ROOT/scripts/nexus-runtime-patches/lock.json" "$1"; }
 cat > "$L/SOURCES.md" <<SOURCES
-# Licenses and sources of iOdus $VERSION (build $BUILD_NUMBER)
+# Licenses and sources of MacOdus $VERSION (build $BUILD_NUMBER)
 
 | Part | License | Source |
 |---|---|---|
-| iOdus (the app) | GPL-3.0 (GPL-3.0.txt) | https://github.com/burghr/iOdus, commit $(commit "$ROOT")$(dirty "$ROOT") |
-| xodus-cli (Contents/MacOS) | GPL-3.0 (GPL-3.0.txt) | https://github.com/burghr/iodus-xodus, branch iodus, commit $(commit "$BACKEND_REPO")$(dirty "$BACKEND_REPO") |
-| Xbox runtime DLLs (Contents/Resources/runtime): xgameruntime, windows.web, twinapi.appcore, iodus_wintypes | LGPL 2.1 or later (LGPL-2.1.txt) | Wine https://github.com/xodus-gaming/wine commit $(pin wine); xgameruntime https://github.com/xodus-gaming/xgameruntime commit $(pin xgameruntime); the patches in scripts/nexus-runtime-patches (from Xodus Nexus, MIT, see NOTICE.md there) and scripts/runtime-patches of iOdus |
-| Forwarders and proxies (Contents/Resources/runtime): api-ms-win-core-*, d3d11, winhttp | GPL-3.0 (GPL-3.0.txt) | scripts/runtime-compat of iOdus |
+| MacOdus (the app, based on iOdus https://github.com/burghr/iOdus) | GPL-3.0 (GPL-3.0.txt) | https://github.com/CyrisXD/MacOdus, commit $(commit "$ROOT")$(dirty "$ROOT") |
+| xodus-cli (Contents/MacOS) | GPL-3.0 (GPL-3.0.txt) | https://github.com/CyrisXD/iodus-xodus (fork of https://github.com/burghr/iodus-xodus), commit $(commit "$BACKEND_REPO")$(dirty "$BACKEND_REPO") |
+| Xbox runtime DLLs (Contents/Resources/runtime): xgameruntime, windows.web, twinapi.appcore, iodus_wintypes | LGPL 2.1 or later (LGPL-2.1.txt) | Wine https://github.com/xodus-gaming/wine commit $(pin wine); xgameruntime https://github.com/xodus-gaming/xgameruntime commit $(pin xgameruntime); the patches in scripts/nexus-runtime-patches (from Xodus Nexus, MIT, see NOTICE.md there) and scripts/runtime-patches of MacOdus |
+| Forwarders and proxies (Contents/Resources/runtime): api-ms-win-core-*, d3d11, winhttp | GPL-3.0 (GPL-3.0.txt) | scripts/runtime-compat of MacOdus |
 | Wine loader (Contents/Helpers/WineLoader.app) | LGPL 2.1 or later (LGPL-2.1.txt) | Wine 11.18 loader/main.c with the changes of Highball (https://github.com/gauthierpiarrette/highball, spike/wineloader); scripts/runtime-compat/wineloader of iOdus |
 
-scripts/build-runtime.sh of iOdus builds the DLLs from these sources.
+scripts/build-runtime.sh of MacOdus builds the DLLs from these sources.
 The Game Porting Toolkit and D3DMetal are Apple's software under Apple's license.
-iOdus does not contain them; the setup downloads them after you accept the license.
+MacOdus does not contain them; the setup downloads them after you accept the license.
 SOURCES
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -89,10 +89,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>com.burghr.iodus</string>
-  <key>CFBundleName</key><string>iOdus</string>
-  <key>CFBundleDisplayName</key><string>iOdus</string>
-  <key>CFBundleExecutable</key><string>iOdus</string>
+  <key>CFBundleIdentifier</key><string>nz.sudolabs.macodus</string>
+  <key>CFBundleName</key><string>MacOdus</string>
+  <key>CFBundleDisplayName</key><string>MacOdus</string>
+  <key>CFBundleExecutable</key><string>MacOdus</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
@@ -100,7 +100,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>iOdus. Not affiliated with Microsoft or Xbox.</string>
+  <key>NSHumanReadableCopyright</key><string>MacOdus, an unofficial build of iOdus by burghr. Not affiliated with Microsoft or Xbox.</string>
 </dict>
 </plist>
 PLIST
@@ -110,12 +110,12 @@ echo "== Sign with: $IDENTITY"
 # Keychain items of xodus-cli keep their access.
 # shellcheck disable=SC2086
 codesign --force $SIGN_FLAGS --entitlements "$ROOT/Resources/xodus-cli.entitlements" \
-  -s "$IDENTITY" -i com.burghr.iodus.xodus-cli "$APP/Contents/MacOS/xodus-cli"
+  -s "$IDENTITY" -i nz.sudolabs.macodus.xodus-cli "$APP/Contents/MacOS/xodus-cli"
 # The signed Wine loader for the native arm64 runtimes (Highball arm64 engine with FEX):
 # Contents/Helpers/WineLoader.app. Only a loader with Apple's cross-architecture
 # entitlement can run x86-64 code in a native arm64 Wine. The entitlement is
 # restricted: it needs the Developer ID provisioning profile of the App ID
-# com.burghr.iodus.wineloader (WINELOADER_PROFILE, kept out of the repository).
+# nz.sudolabs.macodus.wineloader (WINELOADER_PROFILE, kept out of the repository).
 # Without a Developer ID or the profile, the app has no helper and cannot start
 # those runtimes (GameRuntime.problem says so). -x86_64_layout_emulation needs Xcode 26.4.
 WINELOADER_PROFILE=${WINELOADER_PROFILE:-$HOME/projects/iodus-runtimes/signing/iodus-wineloader-developer-id.provisionprofile}
@@ -141,9 +141,9 @@ if [ "$DEVELOPER_ID" = 1 ] && [ -f "$WINELOADER_PROFILE" ]; then
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleIdentifier</key><string>com.burghr.iodus.wineloader</string>
+  <key>CFBundleIdentifier</key><string>nz.sudolabs.macodus.wineloader</string>
   <key>CFBundleExecutable</key><string>wine</string>
-  <key>CFBundleName</key><string>iOdus Wine Loader</string>
+  <key>CFBundleName</key><string>MacOdus Wine Loader</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
@@ -158,7 +158,7 @@ HELPERPLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>com.apple.developer.cross-architecture-support</key><true/>
-  <key>com.apple.application-identifier</key><string>$TEAM.com.burghr.iodus.wineloader</string>
+  <key>com.apple.application-identifier</key><string>$TEAM.nz.sudolabs.macodus.wineloader</string>
   <key>com.apple.developer.team-identifier</key><string>$TEAM</string>
   <key>com.apple.security.cs.allow-jit</key><true/>
   <key>com.apple.security.cs.disable-library-validation</key><true/>
@@ -180,7 +180,7 @@ codesign --verify --deep --strict "$APP" && echo "Signature OK"
 if [ "$NOTARIZE" = 1 ]; then
   [ "$DEVELOPER_ID" = 1 ] || { echo "Notarization needs a Developer ID identity." >&2; exit 1; }
   echo "== Notarize (profile $NOTARY_PROFILE)"
-  ZIP="$ROOT/build/iOdus-notarize.zip"
+  ZIP="$ROOT/build/MacOdus-notarize.zip"
   rm -f "$ZIP"
   ditto -c -k --keepParent "$APP" "$ZIP"
   xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait

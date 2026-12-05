@@ -87,7 +87,7 @@ struct GuideMenuView: View {
                 Circle().fill(Theme.accent).frame(width: 34 * s, height: 34 * s)
                     .overlay(Image(systemName: "gamecontroller.fill")
                         .font(.system(size: 16 * s, weight: .semibold)))
-                Text(gamertag.isEmpty ? "iOdus" : gamertag)
+                Text(gamertag.isEmpty ? "MacOdus" : gamertag)
                     .font(.system(size: 18 * s, weight: .semibold))
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -124,7 +124,7 @@ struct GuideMenuView: View {
             Text(state.confirmText)
                 .font(.system(size: 26 * s, weight: .semibold))
                 .lineLimit(2)
-            Text("iOdus closes the game in the normal way. Progress that the game did not save can be lost.")
+            Text("MacOdus closes the game in the normal way. Progress that the game did not save can be lost.")
                 .font(.system(size: 17 * s))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -171,7 +171,7 @@ struct LogExport {
         let gptk = ((try? fm.contentsOfDirectory(atPath: sources.runtimeRoot.path)) ?? [])
             .filter { $0.hasPrefix("gptk-") }.sorted()
         var lines = [
-            "iOdus \(sources.appVersion)",
+            "MacOdus \(sources.appVersion)",
             "Exported \(ISO8601DateFormatter().string(from: Date()))",
             "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
             "Mac model \(sysctl("hw.model") ?? "unknown")",
@@ -209,7 +209,7 @@ struct LogExport {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd-HHmmss"
-        return "iOdus-logs-\(formatter.string(from: date)).zip"
+        return "MacOdus-logs-\(formatter.string(from: date)).zip"
     }
 
     /// Collects the files and makes the zip file in `destination`. Returns the zip file.

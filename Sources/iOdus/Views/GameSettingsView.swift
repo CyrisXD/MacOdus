@@ -119,7 +119,7 @@ struct GameSettingsView: View {
         case .display:
             guard model.isUnityGame(game) else {
                 return ("display", "Display",
-                        ["This game chooses its own display. iOdus can choose it only for Unity games now."], nil)
+                        ["This game chooses its own display. MacOdus can choose it only for Unity games now."], nil)
             }
             guard let choice = options.display else {
                 return ("display", "Display", ["The game opens on the display that it used last time."], "Default")

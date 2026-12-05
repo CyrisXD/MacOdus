@@ -413,7 +413,7 @@ extension AppModel {
         }
         let shim = GameRuntime.standard.componentFolder.appendingPathComponent("compat/highball-d3d12-shim.dll")
         if download.d3dmetal?.needsLayer == true, !FileManager.default.fileExists(atPath: shim.path) {
-            throw RuntimeInstallError.badPackage("This build of iOdus has no d3d12 layer for D3DMetal 4.")
+            throw RuntimeInstallError.badPackage("This build of MacOdus has no d3d12 layer for D3DMetal 4.")
         }
         let temp = FileManager.default.temporaryDirectory
         let archive = temp.appendingPathComponent("iodus-\(download.id)-\(download.release).tar.xz")

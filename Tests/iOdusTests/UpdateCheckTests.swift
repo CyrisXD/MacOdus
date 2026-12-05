@@ -68,7 +68,7 @@ final class UpdateCheckerTests: XCTestCase {
         let found = await checker.check(force: true)
         let item = try XCTUnwrap(found)
         XCTAssertEqual(checker.available?.version, "0.4.0")
-        XCTAssertEqual(item.title, "iOdus 0.4.0 (pre-release) is available")
+        XCTAssertEqual(item.title, "MacOdus 0.4.0 (pre-release) is available")
 
         checker.prereleases = false
         _ = await checker.check(force: true)
@@ -82,7 +82,7 @@ final class UpdateCheckerTests: XCTestCase {
         let first = await checker.check(force: true)
         let item = try XCTUnwrap(first)
         XCTAssertEqual(item.kind, .update)
-        XCTAssertEqual(item.title, "iOdus 0.3.0 is available", "The pre-release 0.4.0 is skipped")
+        XCTAssertEqual(item.title, "MacOdus 0.3.0 is available", "The pre-release 0.4.0 is skipped")
         XCTAssertEqual(item.action, .openUpdate, "The notification opens Settings > Updates")
         XCTAssertEqual(checker.available?.version, "0.3.0")
         XCTAssertEqual(github.lastURL?.absoluteString, "https://api.github.com/repos/burghr/iOdus/releases?per_page=20")

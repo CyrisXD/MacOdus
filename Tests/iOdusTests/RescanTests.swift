@@ -90,8 +90,8 @@ final class RescanTests: XCTestCase {
 
     func testMessage() {
         let game = InstalledGame(productId: "A", title: "DREDGE", contentId: "", path: "/x", installedAt: Date())
-        XCTAssertEqual(AppModel.rescanMessage(.init()), "iOdus found no new games.")
+        XCTAssertEqual(AppModel.rescanMessage(.init()), "MacOdus found no new games.")
         XCTAssertEqual(AppModel.rescanMessage(.init(added: [game], copies: ["Hades II"])),
-                       "iOdus found 1 game: DREDGE. Not added, because iOdus already uses another folder for the game: Hades II.")
+                       "MacOdus found 1 game: DREDGE. Not added, because MacOdus already uses another folder for the game: Hades II.")
     }
 }

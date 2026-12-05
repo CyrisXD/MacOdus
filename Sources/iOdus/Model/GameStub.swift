@@ -23,7 +23,7 @@ struct GameStub: Equatable {
 
     /// The note for the game page and for a Play press.
     func note(for title: String) -> String {
-        "This Store version of \(title) is only a starter for \(launcher). iOdus cannot run \(launcher) yet, so the game cannot start."
+        "This Store version of \(title) is only a starter for \(launcher). MacOdus cannot run \(launcher) yet, so the game cannot start."
     }
 
     /// Reads MicrosoftGame.config in `folder`: a stub when every executable is GDKStubGame.exe.

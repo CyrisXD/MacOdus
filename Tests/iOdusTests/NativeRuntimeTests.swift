@@ -52,7 +52,7 @@ final class NativeRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.extraEnvironment["MESA_SHADER_CACHE_DIR"], runtime.prefix.path + "/.mesa-cache")
         XCTAssertEqual(runtime.extraEnvironment["VK_DRIVER_FILES"], runtime.root.path + "/renderers/kosmickrisp/kosmickrisp_icd.json")
         XCTAssertEqual(runtime.overlayFiles, ["windows.web.dll": "windows.web.dll", "wintypes.dll": "iodus_wintypes.dll"],
-                       "Only plain file names and iOdus DLLs")
+                       "Only plain file names and MacOdus DLLs")
         XCTAssertEqual(runtime.signedLoaderLink, runtime.root.appendingPathComponent("engine/lib/wine/aarch64-unix/wine"))
     }
 

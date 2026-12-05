@@ -421,7 +421,7 @@ struct StoreItemView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { model.storeItemIndex = 0; model.openOnXbox(item.id) }
                 .padding(.top, 6 * s)
-                Text("iOdus cannot buy or claim games. A game that you get on xbox.com shows in your library when you start iOdus again.")
+                Text("MacOdus cannot buy or claim games. A game that you get on xbox.com shows in your library when you start MacOdus again.")
                     .font(.system(size: 16 * s))
                     .foregroundStyle(Theme.textSecondary)
                 if !media.isEmpty {

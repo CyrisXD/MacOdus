@@ -18,7 +18,7 @@ struct CompatibilityView: View {
                     .font(.system(size: 20 * s))
                     .foregroundStyle(Theme.textSecondary)
             }
-            Text("What iOdus changes so that this game runs on a Mac. The recipe comes from the iOdus repository.")
+            Text("What MacOdus changes so that this game runs on a Mac. The recipe comes from the MacOdus repository.")
                 .font(.system(size: 18 * s))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.bottom, 6 * s)

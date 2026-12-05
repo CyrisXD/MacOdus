@@ -161,11 +161,11 @@ struct InstallPromptView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     info("Mac save", local.map(Self.when) ?? "Unknown time", s)
                     info("Cloud save", cloud.map(Self.when) ?? "Unknown time", s)
-                    Text("iOdus keeps a backup copy of the Mac save before it downloads the cloud save.")
+                    Text("MacOdus keeps a backup copy of the Mac save before it downloads the cloud save.")
                         .font(.system(size: 17 * s))
                         .foregroundStyle(Theme.textSecondary)
                 case .restoreBackup(let backup):
-                    Text("The backup replaces the save of \(prompt.game.title) on this Mac. iOdus first makes a backup of the current Mac save, so that you can undo the restore.")
+                    Text("The backup replaces the save of \(prompt.game.title) on this Mac. MacOdus first makes a backup of the current Mac save, so that you can undo the restore.")
                         .font(.system(size: 20 * s))
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -205,7 +205,7 @@ struct InstallPromptView: View {
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 case .signOut:
-                    Text("iOdus forgets your Xbox sign-in. Your installed games and saves stay on this Mac; sign in again to play them.")
+                    Text("MacOdus forgets your Xbox sign-in. Your installed games and saves stay on this Mac; sign in again to play them.")
                         .font(.system(size: 20 * s))
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

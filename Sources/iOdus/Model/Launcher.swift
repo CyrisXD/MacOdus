@@ -56,7 +56,7 @@ final class GameLauncher {
 
     static var socketPath: String { GameRuntime.support.appendingPathComponent("xodus.sock").path }
     static var logFolder: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/iOdus", isDirectory: true)
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/MacOdus", isDirectory: true)
     }
 
     init(runtime: GameRuntime = .standard) {

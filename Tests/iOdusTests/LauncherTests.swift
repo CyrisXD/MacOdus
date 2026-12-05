@@ -47,8 +47,8 @@ final class GameRuntimeTests: XCTestCase {
     }
 
     func testSaveSyncHelperPaths() throws {
-        XCTAssertEqual(GameRuntime.windowsPath(URL(fileURLWithPath: "/Users/a/Games/iOdus/DREDGE/MicrosoftGame.config")),
-                       "Z:\\Users\\a\\Games\\iOdus\\DREDGE\\MicrosoftGame.config")
+        XCTAssertEqual(GameRuntime.windowsPath(URL(fileURLWithPath: "/Users/a/Games/MacOdus/DREDGE/MicrosoftGame.config")),
+                       "Z:\\Users\\a\\Games\\MacOdus\\DREDGE\\MicrosoftGame.config")
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -212,7 +212,7 @@ final class UnityGameTests: XCTestCase {
     }
 
     func testDetectsTheRealDredgeFolder() throws {
-        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Games/iOdus/DREDGE")
+        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Games/MacOdus/DREDGE")
         try XCTSkipUnless(FileManager.default.fileExists(atPath: folder.path))
         XCTAssertEqual(UnityGame.detect(in: folder)?.product, "DREDGE")
     }

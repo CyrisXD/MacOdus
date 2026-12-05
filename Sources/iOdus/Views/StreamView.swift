@@ -144,7 +144,7 @@ private struct SignInFrame: View {
                 Image(systemName: "lock.fill")
                 Text(model.streamWeb?.webView.url?.host ?? "www.xbox.com")
                 Text("·")
-                Text("This is the Microsoft page. iOdus does not see your password.")
+                Text("This is the Microsoft page. MacOdus does not see your password.")
             }
             .font(.system(size: 17 * s))
             .foregroundStyle(Theme.textSecondary)

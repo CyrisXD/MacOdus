@@ -53,14 +53,14 @@ struct ReleaseInfo: Decodable, Equatable, Sendable {
     var version: String { tagName.hasPrefix("v") || tagName.hasPrefix("V") ? String(tagName.dropFirst()) : tagName }
 
     /// The app as a zip file (scripts/build-app.sh + ditto): "iOdus-<version>.zip".
-    var appArchive: ReleaseAsset? { assets.first { $0.name == "iOdus-\(version).zip" } }
+    var appArchive: ReleaseAsset? { assets.first { $0.name == "MacOdus-\(version).zip" } }
 }
 
 /// Finds a new iOdus release on GitHub. AppUpdater downloads and installs it.
 enum UpdateCheck {
     /// The GitHub repository "owner/name". The Info.plist key IOdusUpdateRepository
     /// replaces the default.
-    static let defaultRepository = "burghr/iOdus"
+    static let defaultRepository = "CyrisXD/MacOdus"
     static let repositoryKey = "IOdusUpdateRepository"
 
     static var repository: String {
@@ -168,7 +168,7 @@ final class UpdateChecker {
         if let announced = defaults.string(forKey: Self.announcedKey),
            UpdateCheck.compare(newest.version, announced) != .orderedDescending { return nil }
         defaults.set(newest.version, forKey: Self.announcedKey)
-        let name = newest.prerelease ? "iOdus \(newest.version) (pre-release)" : "iOdus \(newest.version)"
+        let name = newest.prerelease ? "MacOdus \(newest.version) (pre-release)" : "MacOdus \(newest.version)"
         return AppNotification(date: now(), kind: .update, title: "\(name) is available",
                                detail: "You have version \(current). Select to install it.",
                                action: .openUpdate)
@@ -177,7 +177,7 @@ final class UpdateChecker {
     nonisolated static let network: Fetch = { url in
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("iOdus", forHTTPHeaderField: "User-Agent")
+        request.setValue("MacOdus", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }

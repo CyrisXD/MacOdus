@@ -1,22 +1,40 @@
-# iOdus
+# MacOdus
 
-iOdus is a native macOS front end for Xbox PC games. It looks like a game
+MacOdus is a native macOS front end for Xbox PC games. It looks like a game
 console dashboard, and you can use it with a game controller from the couch.
 It installs your Xbox PC games (owned and Game Pass), starts them with Wine and
 Apple's D3DMetal, keeps their cloud saves in sync, and shows your friends,
 messages, and achievements.
 
-iOdus is written in SwiftUI. It is inspired by
+## Built on iOdus
+
+**MacOdus is an unofficial build of [iOdus](https://github.com/burghr/iOdus) by
+[burghr](https://github.com/burghr).** Almost all of this app is their work: the
+design, the Xbox integration, the runtimes, and the save sync. MacOdus is a fork
+that moves faster on experimental changes (DLSS through MetalFX, per-game Metal
+backends, more game recipes) that may not suit the original project yet.
+
+- If you want the original, stable app, use [iOdus](https://github.com/burghr/iOdus).
+- Fixes made here are offered back to iOdus as pull requests; burghr is free to
+  merge any of them.
+- Please report problems with MacOdus here, not on the iOdus tracker.
+- MacOdus keeps its own folders (`~/Library/Application Support/MacOdus`,
+  `~/Games/MacOdus`), so it can be installed next to iOdus. Both apps share the
+  Xbox sign-in in the Keychain.
+- MacOdus builds are not signed with an Apple Developer ID yet. The first time,
+  right-click the app and choose **Open**.
+
+MacOdus is written in SwiftUI. iOdus is inspired by
 [Xodus Nexus](https://github.com/domsvoboda/xodus-nexus), but it is not a clone
 or a fork of it. The Xbox account work is done by the backend,
 [iodus-xodus](https://github.com/burghr/iodus-xodus/tree/iodus) (branch `iodus`), a fork of
 [Xodus](https://github.com/xodus-gaming/xodus) with the Nexus backend patches.
 
-> **Unofficial project.** iOdus is not affiliated with, endorsed by, or
-> sponsored by Microsoft, Xbox, Apple, CodeWeavers, Xodus, or Xodus Nexus.
+> **Unofficial project.** MacOdus is not affiliated with, endorsed by, or
+> sponsored by burghr or iOdus, Microsoft, Xbox, Apple, CodeWeavers, Xodus, or Xodus Nexus.
 > It uses no Microsoft logos or fonts. Use it at your own risk.
 
-![The iOdus home screen with the recent games row](docs/screenshots/home.png)
+![The MacOdus home screen with the recent games row](docs/screenshots/home.png)
 
 | My games & apps | Achievements | Social |
 |---|---|---|
@@ -24,11 +42,12 @@ or a fork of it. The Xbox account work is done by the backend,
 
 ## Contents
 
+- [Built on iOdus](#built-on-iodus)
 - [Features](#features)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
 - [Build from source](#build-from-source)
-- [How iOdus works](#how-iodus-works)
+- [How MacOdus works](#how-iodus-works)
 - [Game runtimes](#game-runtimes)
 - [Saves](#saves)
 - [Achievements](#achievements)
@@ -47,7 +66,7 @@ or a fork of it. The Xbox account work is done by the backend,
   (All, Owned, Game Pass, Installed), and search.
 - **Install and Uninstall:** A download queue with pause, resume, and stop.
   Uninstall deletes the game files after a confirmation; the saves stay.
-- **Play:** iOdus starts games with Wine and D3DMetal. A on a running game stops it
+- **Play:** MacOdus starts games with Wine and D3DMetal. A on a running game stops it
   in the normal way, so that the game saves and its Xbox presence ends.
 - **Game runtimes:** The built-in Game Porting Toolkit 3.0 runtime (Wine 7.7), and
   a downloadable Wine 11 runtime. You choose a default and a runtime for each game.
@@ -59,7 +78,7 @@ or a fork of it. The Xbox account work is done by the backend,
 - **Store:** "Recently added to PC Game Pass", all PC Game Pass games, "Coming to
   PC Game Pass", "Leaving PC Game Pass soon", "Trending games", and search.
 - **Cloud streaming:** Games on Xbox Cloud Gaming play in the official web player
-  inside iOdus, with iOdus screens over the page.
+  inside MacOdus, with MacOdus screens over the page.
 - **Status bar:** Notifications, controllers and their battery, and the network.
 - **Settings:** The install folder, full screen, update checks, the game runtimes,
   Microsoft's Visual C++ runtime, and a log export without personal data.
@@ -67,21 +86,21 @@ or a fork of it. The Xbox account work is done by the backend,
 ## Requirements
 
 - A Mac with Apple silicon and **macOS 15** or later.
-- **Rosetta 2.** The game runtime is an Intel program. iOdus installs Rosetta for
+- **Rosetta 2.** The game runtime is an Intel program. MacOdus installs Rosetta for
   you in the first setup.
 - A Microsoft account with Xbox games (owned or Game Pass for PC).
 - Free disk space for the runtime (about 1 GB) and for your games.
 
 ## Quick start
 
-1. Open `iOdus.app`.
-2. Sign in with your Microsoft account in the sign-in window that iOdus opens.
-3. Do the setup steps that iOdus shows:
+1. Open `MacOdus.app`.
+2. Sign in with your Microsoft account in the sign-in window that MacOdus opens.
+3. Do the setup steps that MacOdus shows:
    1. Install Rosetta (macOS asks for your administrator password).
-   2. Accept Apple's license for D3DMetal, and let iOdus download the
+   2. Accept Apple's license for D3DMetal, and let MacOdus download the
       Game Porting Toolkit runtime. If you already have Game Porting Toolkit 3.0-3
-      in `/Applications`, iOdus can copy it.
-4. Choose a game, and press **Install**. iOdus shows the size and the free space first.
+      in `/Applications`, MacOdus can copy it.
+4. Choose a game, and press **Install**. MacOdus shows the size and the free space first.
 5. When the download is complete, press **Play**.
 
 The first start of a runtime prepares its Wine prefix, so that start takes longer.
@@ -96,39 +115,45 @@ are separate builds.
 cd ~/projects/iodus-xodus
 cargo build --locked --release -p xodus-cli -p xodus-service
 
-# 2. The Xbox runtime DLLs (Xodus Wine 11 tree + Nexus and iOdus patches; long build)
-cd ~/projects/iOdus
+# 2. The Xbox runtime DLLs (Xodus Wine 11 tree + Nexus and MacOdus patches; long build)
+cd ~/projects/MacOdus
 scripts/build-runtime.sh ~/projects/iodus-runtime-build
 
 # 3. Sign the backend: a Developer ID identity if the keychain has one, else
-#    the local "iOdus Local Signing" identity (keeps the Keychain access)
+#    the local "MacOdus Local Signing" identity (keeps the Keychain access)
+#    (else ad-hoc, which asks for Keychain access after each build). Make the
+#    local identity once (self-signed; codesign does not need it trusted):
+#      openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout k.pem -out c.pem \
+#        -subj "/CN=MacOdus Local Signing" -addext "extendedKeyUsage=critical,codeSigning"
+#      openssl pkcs12 -export -legacy -inkey k.pem -in c.pem -out id.p12 -passout pass:x
+#      security import id.p12 -P x -T /usr/bin/codesign && rm k.pem id.p12
 scripts/sign-backend.sh
 
 # 4. Run from source, or build the app bundle
 swift build
 .build/debug/iOdus --windowed
-scripts/build-app.sh            # makes build/iOdus.app
+scripts/build-app.sh            # makes build/MacOdus.app
 ```
 
-iOdus finds `xodus-cli` in this order: `$IODUS_XODUS_CLI`, the app bundle, then
+MacOdus finds `xodus-cli` in this order: `$IODUS_XODUS_CLI`, the app bundle, then
 `~/projects/iodus-xodus/target/release/xodus-cli`.
 
 ### Scripts
 
 | Script | What it does |
 |---|---|
-| `scripts/build-app.sh [--notarize] [version]` | Builds `build/iOdus.app` with the backend, the runtime DLLs, and the icon. Signs it with the hardened runtime. With `--notarize`, Apple notarizes it (notary profile `iodus-notary`) and the ticket is stapled. |
-| `scripts/make-dmg.sh [--notarize]` | Makes `build/iOdus-<version>.dmg` from `build/iOdus.app`: the app, an Applications link, and a background (`scripts/dmg/background.swift`). Signs it, and with `--notarize`, notarizes and staples it. Uses only macOS tools. |
+| `scripts/build-app.sh [--notarize] [version]` | Builds `build/MacOdus.app` with the backend, the runtime DLLs, and the icon. Signs it with the hardened runtime. With `--notarize`, Apple notarizes it (notary profile `iodus-notary`) and the ticket is stapled. |
+| `scripts/make-dmg.sh [--notarize]` | Makes `build/MacOdus-<version>.dmg` from `build/MacOdus.app`: the app, an Applications link, and a background (`scripts/dmg/background.swift`). Signs it, and with `--notarize`, notarizes and staples it. Uses only macOS tools. |
 | `scripts/build-runtime.sh <work folder>` | Builds `xgameruntime.dll` and the other Xbox runtime DLLs from the pinned Xodus Wine source, the patches in `scripts/nexus-runtime-patches/` (from Xodus Nexus) and `scripts/runtime-patches/`. Also builds the proxies in `scripts/runtime-compat/`. Needs no other checkout. |
 | `scripts/build-wine-runtime.sh [<work folder>]` | Builds the Wine 11 runtime ("CrossOver 26.3 Wine") from the pinned CrossOver source. Stages: `source`, `deps`, `wine`, `assemble`, `d3dmetal`, `package`. |
 | `scripts/sign-backend.sh` | Signs `xodus-cli` and `xodus-service` with the same identity and entitlements as the app. |
-| `scripts/iodus-wine` | Runs Wine with the iOdus prefix, for manual tests. |
+| `scripts/iodus-wine` | Runs Wine with the MacOdus prefix, for manual tests. |
 | `scripts/xodus-bridge.py` | A TCP bridge to the service socket, for manual tests. |
 
-## How iOdus works
+## How MacOdus works
 
 ```
-iOdus (SwiftUI)
+MacOdus (SwiftUI)
   ├─ xodus-cli (subprocess)      account, library, Store packages, downloads,
   │                              achievements, friends, messages
   ├─ xodus-cli service           the account service on a Unix socket
@@ -137,7 +162,7 @@ iOdus (SwiftUI)
        └─ Wine + D3DMetal        with the Xbox runtime DLLs in the prefix
 ```
 
-- iOdus starts `xodus-cli` as a subprocess. It does not link the Rust code.
+- MacOdus starts `xodus-cli` as a subprocess. It does not link the Rust code.
   The account tokens stay in the backend and in the Keychain.
 - **Library:** `xodus-cli library --json` gives the entitlements. The public Store
   catalog gives the titles and the art. The title history of the account gives
@@ -145,13 +170,13 @@ iOdus (SwiftUI)
 - **Downloads:** `xodus-cli streaming` downloads a game with progress lines on
   stdout and takes pause and resume on stdin. One download runs at a time.
 - **Play:**
-  1. iOdus prepares the prefix of the game's runtime, if necessary.
-  2. iOdus starts `xodus-cli service`, if it is not running.
-  3. iOdus reads the executable from `MicrosoftGame.config`, and runs
+  1. MacOdus prepares the prefix of the game's runtime, if necessary.
+  2. MacOdus starts `xodus-cli service`, if it is not running.
+  3. MacOdus reads the executable from `MicrosoftGame.config`, and runs
      `xodus-cli run <folder> <wine> --exe <exe> --materialize-chain --market <region>`.
-- **Stop:** iOdus closes the game windows first (`taskkill` without `/f`). If the
-  game is still open after 10 seconds, iOdus interrupts it.
-- **Unity games:** D3DMetal crashes on Cmd+Tab in exclusive full screen. iOdus
+- **Stop:** MacOdus closes the game windows first (`taskkill` without `/f`). If the
+  game is still open after 10 seconds, MacOdus interrupts it.
+- **Unity games:** D3DMetal crashes on Cmd+Tab in exclusive full screen. MacOdus
   starts Unity games with `-window-mode borderless`.
 
 ## Game runtimes
@@ -167,10 +192,10 @@ because two Wine versions must not share one.
 
 - **Settings > Game runtime:** A sets the default runtime. X prepares the prefix
   of a runtime again. A runtime that is not installed shows **Download**.
-- **Game page > Runtime:** sets the runtime of one game. iOdus does not allow the
+- **Game page > Runtime:** sets the runtime of one game. MacOdus does not allow the
   change while a save of the game is not uploaded, or while it has a save conflict.
 - **D3DMetal** is Apple's binary, and the runtime package does not contain it.
-  iOdus copies D3DMetal 3 from the Game Porting Toolkit that you installed. The
+  MacOdus copies D3DMetal 3 from the Game Porting Toolkit that you installed. The
   beta runtime downloads D3DMetal 4 as a separate package (see below).
 - **Visual C++ runtime:** Settings > Microsoft Visual C++ runtime installs
   Microsoft's runtime into all runtime prefixes. A new prefix gets it at its setup.
@@ -188,8 +213,8 @@ D3DMetal 4 is part of Apple's Game Porting Toolkit 4 beta and runs only on
 macOS 27.
 
 - **Install:** Settings > Runtimes > Game runtime > "CrossOver 26.3 Wine +
-  D3DMetal 4 (beta)". iOdus downloads the Wine package and the D3DMetal package
-  from the iOdus release, checks both SHA-256 values and Apple's signature, and
+  D3DMetal 4 (beta)". MacOdus downloads the Wine package and the D3DMetal package
+  from the MacOdus release, checks both SHA-256 values and Apple's signature, and
   installs the runtime. The Forza Horizon 6 game page says when the runtime is
   missing, and the game uses the beta runtime when it is installed.
 - **The D3DMetal package** (`d3dmetal-4.0b3.tar.xz`) is the `redist` folder of
@@ -201,7 +226,7 @@ macOS 27.
 
 The D3DMetal 4 runtime also has a `d3d12.dll` layer from Highball in front of
 D3DMetal (`scripts/runtime-compat/highball-d3d12-shim.c`). For Forza Horizon 6,
-iOdus also:
+MacOdus also:
 
 - reports an Intel GPU to D3DMetal (`GameCompat.swift`);
 - writes a Gaming Services version (38.117.27001.0) into the registry of each
@@ -222,11 +247,11 @@ The Xbox runtime keeps the cloud saves of a game in the prefix of its runtime:
 - **Status:** The game page shows "Cloud saves synced", "not uploaded yet",
   "Uploading the save…", or "Save conflict".
 - **Upload at quit:** Many games write the save when they quit, and then end at
-  once. After a game ends with a save that is not uploaded, iOdus runs a short
+  once. After a game ends with a save that is not uploaded, MacOdus runs a short
   sync step with the same runtime (`rundll32 xgameruntime.dll,XodusSyncSaves`).
   The step sets no Xbox presence.
 - **Conflict:** When the Mac save and the cloud save both changed, Play asks which
-  save to keep: "Use cloud save" or "Keep Mac save". iOdus backs up the Mac save
+  save to keep: "Use cloud save" or "Keep Mac save". MacOdus backs up the Mac save
   before it downloads the cloud save.
 - **Save backups:** The game page lists the backups. A restores a backup (after a
   new backup of the current save), and X deletes one.
@@ -234,10 +259,10 @@ The Xbox runtime keeps the cloud saves of a game in the prefix of its runtime:
 ## Achievements
 
 - The `winhttp.dll` proxy writes a signal line when a game sends an achievement
-  unlock. iOdus then reads the achievement list from Xbox Live. Only an
+  unlock. MacOdus then reads the achievement list from Xbox Live. Only an
   achievement that Xbox Live lists as unlocked gets a popup, so the popup also
   confirms that Microsoft has the unlock.
-- While a game runs, iOdus also reads the list every 5 minutes, and one time when
+- While a game runs, MacOdus also reads the list every 5 minutes, and one time when
   the game stops.
 - The popup shows at the bottom center of the screen, above the game, for 6 seconds.
   Each unlock also goes into the notification list.
@@ -256,19 +281,19 @@ The Xbox runtime keeps the cloud saves of a game in the prefix of its runtime:
   year, age rating, user rating, and features, and a strip with the trailer and
   the screenshots. A on the trailer plays it, and A on a screenshot shows it
   full screen; left and right change the picture, and B closes it. The page
-  links to xbox.com, because iOdus cannot buy games.
+  links to xbox.com, because MacOdus cannot buy games.
   A game page shows the same facts, description, and strip; down moves to
   the strip.
 
 ## Cloud streaming
 
 - Games in the Xbox Cloud Gaming list show **Stream** on their game page. When the
-  cloud list has an edition of the game (for example "Standard Edition"), iOdus
+  cloud list has an edition of the game (for example "Standard Edition"), MacOdus
   finds that edition through the Store data.
-- iOdus opens the official web player in a web view, and covers it with its own
+- MacOdus opens the official web player in a web view, and covers it with its own
   screens: loading, the queue, and errors. You sign in on Microsoft's real page.
 - Hold B, or press Shift+Esc, for the stream menu: resume, show the page, or stop.
-- The guide of the web player works. Voice chat is off, because iOdus has no
+- The guide of the web player works. Voice chat is off, because MacOdus has no
   microphone access.
 
 ## Controls
@@ -289,18 +314,18 @@ The mouse can click all tiles and buttons.
 
 | Path | Content |
 |---|---|
-| `~/Games/iOdus/<title>` | Installed games (Settings can change the folder for new installs) |
-| `~/Library/Application Support/iOdus/state.json` | The download queue and the installed games |
-| `~/Library/Application Support/iOdus/Runtime/` | The GPTK runtime and, for development builds, the runtime DLLs |
-| `~/Library/Application Support/iOdus/Prefix/` | The Wine prefix of the GPTK runtime |
-| `~/Library/Application Support/iOdus/Runtimes/<id>/` | More runtimes, each with a `runtime.json` |
-| `~/Library/Application Support/iOdus/Prefixes/<id>/` | The Wine prefixes of more runtimes |
-| `~/Library/Application Support/iOdus/SaveBackups/` | Save backups |
-| `~/Library/Application Support/iOdus/notifications.json` | The last 50 notifications |
-| `~/Library/Logs/iOdus/` | One log for each game, and `Stream.log` |
-| `~/Library/Caches/iOdus/` | Store images |
+| `~/Games/MacOdus/<title>` | Installed games (Settings can change the folder for new installs) |
+| `~/Library/Application Support/MacOdus/state.json` | The download queue and the installed games |
+| `~/Library/Application Support/MacOdus/Runtime/` | The GPTK runtime and, for development builds, the runtime DLLs |
+| `~/Library/Application Support/MacOdus/Prefix/` | The Wine prefix of the GPTK runtime |
+| `~/Library/Application Support/MacOdus/Runtimes/<id>/` | More runtimes, each with a `runtime.json` |
+| `~/Library/Application Support/MacOdus/Prefixes/<id>/` | The Wine prefixes of more runtimes |
+| `~/Library/Application Support/MacOdus/SaveBackups/` | Save backups |
+| `~/Library/Application Support/MacOdus/notifications.json` | The last 50 notifications |
+| `~/Library/Logs/MacOdus/` | One log for each game, and `Stream.log` |
+| `~/Library/Caches/MacOdus/` | Store images |
 
-**Log export:** Settings > Export logs makes a zip file on the Desktop. iOdus
+**Log export:** Settings > Export logs makes a zip file on the Desktop. MacOdus
 removes tokens, email addresses, XUIDs, your account name, your user name, and
 your home folder from it.
 
@@ -323,13 +348,13 @@ stream screens.
 |---|---|
 | `IODUS_XODUS_CLI` | The path of `xodus-cli` |
 | `IODUS_WINEDEBUG` | Wine debug channels for games, for example `+loaddll,err+all,trace+gdkc` |
-| `IODUS_ROSETTA_AVX=0` | Do not report AVX to games (iOdus sets `ROSETTA_ADVERTISE_AVX=1`) |
+| `IODUS_ROSETTA_AVX=0` | Do not report AVX to games (MacOdus sets `ROSETTA_ADVERTISE_AVX=1`) |
 | `IODUS_PRESENCE=0` | No Xbox title presence from the runtime |
 | `IODUS_LIVE=1` | Run the tests that read real data (setup download, save status) |
 | `IODUS_NETWORK_TESTS=1` | Also test the public Store catalog |
 | `IODUS_RUNTIME_PACKAGE=<file>` | Test the install of a runtime package |
 
-Tests never use the real folders in `~/Library/Application Support/iOdus`, and
+Tests never use the real folders in `~/Library/Application Support/MacOdus`, and
 demo mode never reads the real runtime folders.
 
 ## Project rules
@@ -364,22 +389,23 @@ server or injected answers.
 
 ## Licenses and credits
 
-- **iOdus:** the code in this repository, under the GNU General Public License
+- **MacOdus:** the code in this repository, based on
+  [iOdus](https://github.com/burghr/iOdus) by burghr, under the GNU General Public License
   version 3 ([LICENSE](LICENSE)). You can use, change, and share it. If you
   share a changed version, you must share its source under the same license.
 - **App bundle:** `Contents/Resources/LICENSES` has the license texts and
   `SOURCES.md`, which names the exact source commits of the build.
 - **Backend:** [Xodus](https://github.com/xodus-gaming/xodus) (GPL-3.0) with the
   backend patches of [Xodus Nexus](https://github.com/domsvoboda/xodus-nexus)
-  (MIT). If you give someone an iOdus build that includes `xodus-cli`, the GPL
+  (MIT). If you give someone a MacOdus build that includes `xodus-cli`, the GPL
   requires that they can get the source of that backend.
 - **Game Porting Toolkit and D3DMetal:** Apple's software, under Apple's license.
-  iOdus downloads the [Gcenx build](https://github.com/Gcenx/game-porting-toolkit)
+  MacOdus downloads the [Gcenx build](https://github.com/Gcenx/game-porting-toolkit)
   after you accept the license. The app does not contain D3DMetal. For the
-  D3DMetal 4 beta runtime, an iOdus release has Apple's D3DMetal 4 files,
+  D3DMetal 4 beta runtime, a MacOdus release has Apple's D3DMetal 4 files,
   unchanged, free of charge and for non-commercial use only, under Apple's
   license (sections 2A(iii) and 2C), with Apple's license file. They are not
-  under the iOdus license.
+  under the MacOdus license.
 - **Wine 11 runtime:** Wine and the CodeWeavers changes (LGPL 2.1 or later),
   GnuTLS (LGPL 2.1 or later), Nettle and GMP (LGPL 3 or GPL 2), FreeType
   (FreeType License or GPL 2), and SDL2 (zlib License). The runtime package has the license texts and a
@@ -387,4 +413,4 @@ server or injected answers.
 - **Xbox runtime DLLs:** built from the Xodus Wine source (LGPL 2.1 or later) with
   the patches in `scripts/nexus-runtime-patches/` and `scripts/runtime-patches/`.
   The first folder is a copy of 36 runtime patches of Xodus Nexus (MIT; see its
-  `NOTICE.md`). iOdus maintains them now and replaces them over time.
+  `NOTICE.md`). MacOdus maintains them now and replaces them over time.

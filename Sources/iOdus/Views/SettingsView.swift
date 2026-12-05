@@ -115,7 +115,7 @@ struct SettingsView: View {
                     AppSettings.downloadLimitText(kib))
         case .rescan:
             return ("arrow.clockwise", "Rescan install folder",
-                    ["Finds the games in the install folder that iOdus does not know, for example after a fresh install."],
+                    ["Finds the games in the install folder that MacOdus does not know, for example after a fresh install."],
                     "Rescan")
         case .fullScreen:
             return ("arrow.up.left.and.arrow.down.right", "Start in full screen", [], nil)
@@ -132,35 +132,35 @@ struct SettingsView: View {
             let current = UpdateCheck.currentVersion ?? "development build"
             switch model.appUpdate {
             case .idle:
-                return ("arrow.down.circle", "iOdus \(current)", ["Checks GitHub for a new version."], "Check now")
+                return ("arrow.down.circle", "MacOdus \(current)", ["Checks GitHub for a new version."], "Check now")
             case .checking:
-                return ("arrow.down.circle", "iOdus \(current)", ["Checking for a new version…"], nil)
+                return ("arrow.down.circle", "MacOdus \(current)", ["Checking for a new version…"], nil)
             case .upToDate:
-                return ("checkmark.circle", "iOdus \(current)", ["This is the newest version."], "Check now")
+                return ("checkmark.circle", "MacOdus \(current)", ["This is the newest version."], "Check now")
             case .available(let version):
-                return ("arrow.down.circle.fill", "iOdus \(version) is available",
-                        ["You have version \(current). iOdus downloads the update, checks its signature, and restarts."],
+                return ("arrow.down.circle.fill", "MacOdus \(version) is available",
+                        ["You have version \(current). MacOdus downloads the update, checks its signature, and restarts."],
                         "Install")
             case .downloading(let version, let fraction):
-                return ("arrow.down.circle.fill", "Downloading iOdus \(version)",
+                return ("arrow.down.circle.fill", "Downloading MacOdus \(version)",
                         ["\(Int(fraction * 100))%"], nil)
             case .verifying(let version):
-                return ("checkmark.shield", "Checking iOdus \(version)",
+                return ("checkmark.shield", "Checking MacOdus \(version)",
                         ["The checksum, the signature, and the notarization."], nil)
             case .installing(let version):
-                return ("arrow.triangle.2.circlepath", "Installing iOdus \(version)",
-                        ["iOdus restarts in a moment."], nil)
+                return ("arrow.triangle.2.circlepath", "Installing MacOdus \(version)",
+                        ["MacOdus restarts in a moment."], nil)
             case .failed(let version, let reason):
-                return ("exclamationmark.triangle", "iOdus \(version) did not install", [reason], "Release page")
+                return ("exclamationmark.triangle", "MacOdus \(version) did not install", [reason], "Release page")
             }
         case .releaseNotes:
             let detail: String
             if case .available(let version) = model.appUpdate {
-                detail = "What is new in iOdus \(version)."
+                detail = "What is new in MacOdus \(version)."
             } else if let current = UpdateCheck.currentVersion {
-                detail = "The release of iOdus \(current), with its notes and files."
+                detail = "The release of MacOdus \(current), with its notes and files."
             } else {
-                detail = "The iOdus releases."
+                detail = "The MacOdus releases."
             }
             return ("safari", "Release notes on GitHub", [detail], "Open")
         case .updates:
@@ -192,8 +192,8 @@ struct SettingsView: View {
                     model.exportingLogs ? "Exporting…" : "Export")
         case .about:
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            return ("info.circle", "About iOdus",
-                    ["Version \(version ?? "development build") · Uses Xodus and the Game Porting Toolkit Wine"], nil)
+            return ("info.circle", "About MacOdus",
+                    ["Version \(version ?? "development build") · An unofficial build of iOdus by burghr", "Uses Xodus and the Game Porting Toolkit Wine"], nil)
         }
     }
 }

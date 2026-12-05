@@ -447,11 +447,11 @@ struct AccountView: View {
                         .tint(.white)
                     Text("Sign in with the Microsoft window")
                         .font(.system(size: 28 * s, weight: .semibold))
-                    Text("iOdus continues when the sign-in is complete.")
+                    Text("MacOdus continues when the sign-in is complete.")
                         .font(.system(size: 20 * s))
                         .foregroundStyle(Theme.textSecondary)
                 case .signedOut:
-                    Text("Welcome to iOdus")
+                    Text("Welcome to MacOdus")
                         .font(.system(size: 52 * s, weight: .bold))
                     Text("Sign in with your Microsoft account to see your games.")
                         .font(.system(size: 22 * s))

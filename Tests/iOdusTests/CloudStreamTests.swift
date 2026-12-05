@@ -237,6 +237,6 @@ final class StreamModelTests: XCTestCase {
         model.confirm()
         XCTAssertNil(model.stream, "Stop streaming")
         model.move(.left)
-        XCTAssertEqual(model.detailIndex, 0, "The input is back with iOdus")
+        XCTAssertEqual(model.detailIndex, 0, "The input is back with MacOdus")
     }
 }

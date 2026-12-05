@@ -13,7 +13,7 @@ final class ImageStore {
 
     private init() {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("iOdus/images", isDirectory: true)
+            .appendingPathComponent("MacOdus/images", isDirectory: true)
         let config = URLSessionConfiguration.default
         config.urlCache = URLCache(memoryCapacity: 32 << 20, diskCapacity: 1 << 30, directory: caches)
         config.requestCachePolicy = .returnCacheDataElseLoad

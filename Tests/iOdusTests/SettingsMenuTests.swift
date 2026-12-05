@@ -82,8 +82,8 @@ final class SettingsMenuTests: XCTestCase {
         let model = model()
         model.stack = [.home]
         // An old notification still has the link to the release page.
-        model.notifications = [AppNotification(date: Date(), kind: .update, title: "iOdus 9.9.9 is available",
-                                               detail: "d", action: .openURL("https://github.com/burghr/iOdus/releases"))]
+        model.notifications = [AppNotification(date: Date(), kind: .update, title: "MacOdus 9.9.9 is available",
+                                               detail: "d", action: .openURL("https://github.com/CyrisXD/MacOdus/releases"))]
         model.openNotification(0)
         XCTAssertEqual(model.screen, .settings)
         XCTAssertEqual(model.settingsCategory, SettingsCategory.updates.rawValue)
@@ -93,7 +93,7 @@ final class SettingsMenuTests: XCTestCase {
     func testTheUpdatesCategoryHasTheReleaseNotesRow() {
         XCTAssertEqual(SettingsCategory.updates.rows, [.appUpdate, .releaseNotes, .updates, .prereleases])
         let model = model()
-        XCTAssertTrue(model.releasePageURL.hasPrefix("https://github.com/burghr/iOdus/releases"))
+        XCTAssertTrue(model.releasePageURL.hasPrefix("https://github.com/CyrisXD/MacOdus/releases"))
     }
 
     func testDownloadLimitCyclesThroughTheStepsAndBackToNoLimit() {

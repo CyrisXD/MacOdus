@@ -120,20 +120,20 @@ struct SetupView: View {
         switch flow.runtime {
         case .choose, .downloading:
             header("Downloading \(place)\(choice.name)", symbol: "arrow.down.circle",
-                   "iOdus downloads the runtime from GitHub and checks its SHA-256.", s)
+                   "MacOdus downloads the runtime from GitHub and checks its SHA-256.", s)
             if case .downloading(let done, let total) = flow.runtime {
                 progress(done: done, total: total, s)
             }
             button("Cancel", item: .cancel, s)
         case .verifying:
             header("Checking \(place)\(choice.name)", symbol: "checkmark.shield", nil, s)
-            busy("iOdus compares the SHA-256 of the file with the pinned value.", s)
+            busy("MacOdus compares the SHA-256 of the file with the pinned value.", s)
         case .extracting:
             header("Installing \(place)\(choice.name)", symbol: "shippingbox", nil, s)
-            busy("iOdus checks and extracts the runtime. This can take a minute.", s)
+            busy("MacOdus checks and extracts the runtime. This can take a minute.", s)
         case .copying:
             header("Copying \(place)\(choice.name)", symbol: "doc.on.doc", nil, s)
-            busy("iOdus copies the Game Porting Toolkit from this Mac into its own folder.", s)
+            busy("MacOdus copies the Game Porting Toolkit from this Mac into its own folder.", s)
         }
     }
 
@@ -229,8 +229,8 @@ struct SetupView: View {
                ("Check", "Microsoft's SHA-256"),
                ("Install", flow.vcInstallsNow ? "Now" : "At the first game")], s)
         Text(flow.vcInstallsNow
-             ? "iOdus downloads Microsoft's installer and installs it in each game prefix now. You can change this in Settings."
-             : "iOdus downloads Microsoft's installer when it makes a game prefix, at the first start of a game. You can change this in Settings.")
+             ? "MacOdus downloads Microsoft's installer and installs it in each game prefix now. You can change this in Settings."
+             : "MacOdus downloads Microsoft's installer when it makes a game prefix, at the first start of a game. You can change this in Settings.")
             .font(.system(size: 17 * s))
             .foregroundStyle(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)

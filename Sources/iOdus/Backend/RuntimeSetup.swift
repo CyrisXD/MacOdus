@@ -66,13 +66,13 @@ enum RuntimeSetupError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .checksum:
-            return "The downloaded file is not the expected file (the SHA-256 is different). iOdus deleted it. Try again."
+            return "The downloaded file is not the expected file (the SHA-256 is different). MacOdus deleted it. Try again."
         case .notEnoughSpace(let needed, let free):
             return "There is not enough free space. The runtime needs \(Bytes.text(needed)), and \(Bytes.text(free)) is free."
         case .badArchive(let detail):
             return "The archive does not contain the Game Porting Toolkit app. \(detail)"
         case .alreadyInstalled(let path):
-            return "A runtime is already in \(path). iOdus does not replace it."
+            return "A runtime is already in \(path). MacOdus does not replace it."
         case .download(let detail):
             return "The download failed. \(detail)"
         case .tool(let detail):

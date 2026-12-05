@@ -123,13 +123,13 @@ extension AppModel {
                 let exeFolder = exe.split(whereSeparator: { $0 == "\\" || $0 == "/" }).dropLast()
                     .reduce(folder) { $0.appendingPathComponent(String($1)) }
                 if FileManager.default.fileExists(atPath: exeFolder.appendingPathComponent("xgameruntime.dll").path) {
-                    automatic.append(.init(symbol: "arrow.triangle.swap", title: "Uses the Xbox game runtime of iOdus",
+                    automatic.append(.init(symbol: "arrow.triangle.swap", title: "Uses the Xbox game runtime of MacOdus",
                                            detail: "The game ships its own copy, and that copy does not run in Wine."))
                 }
             }
         }
         if !automatic.isEmpty {
-            report.sections.append(.init(title: "What iOdus does by itself", lines: automatic))
+            report.sections.append(.init(title: "What MacOdus does by itself", lines: automatic))
         }
 
         var settings: [CompatibilityReport.Line] = []

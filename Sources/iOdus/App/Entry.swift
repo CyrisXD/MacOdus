@@ -43,7 +43,7 @@ struct IOdusApp: App {
     @StateObject private var model = AppModel.shared
 
     var body: some Scene {
-        WindowGroup("iOdus") {
+        WindowGroup("MacOdus") {
             RootView()
                 .environmentObject(model)
                 .frame(minWidth: 1280, minHeight: 720)
@@ -149,7 +149,7 @@ enum Snapshot {
                 stage: .ready(InstallChoice(productId: game.id, contentId: "", title: game.title,
                                             platform: "Windows.Desktop", packageFormat: "MSIXVC", kind: "Game",
                                             supported: true, downloadBytes: 825_229_312, installBytes: nil)),
-                destination: "~/Games/iOdus/\(game.title)",
+                destination: "~/Games/MacOdus/\(game.title)",
                 freeBytes: 412_000_000_000)
         case "downloads": model.stack = [.home, .downloads]
         case "settings":

@@ -18,7 +18,7 @@ enum GuideMenuItem: CaseIterable, Equatable {
         case .friends: "Friends"
         case .messages: "Messages"
         case .settings: "Settings"
-        case .backToApp: "Back to iOdus"
+        case .backToApp: "Back to MacOdus"
         case .closeGame: "Close game"
         }
     }

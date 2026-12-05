@@ -23,7 +23,7 @@ extension AppModel {
                 showToast("The logs are in \(zip.lastPathComponent) on the Desktop.", seconds: 5)
                 NSWorkspace.shared.activateFileViewerSelecting([zip])
             case .failure(let error):
-                showToast("iOdus could not export the logs. \(error.localizedDescription)", seconds: 6)
+                showToast("MacOdus could not export the logs. \(error.localizedDescription)", seconds: 6)
             }
         }
     }

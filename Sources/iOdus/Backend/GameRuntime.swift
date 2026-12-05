@@ -90,7 +90,7 @@ struct GameRuntime: Sendable, Equatable {
 
     static var support: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("iOdus", isDirectory: true)
+            .appendingPathComponent("MacOdus", isDirectory: true)
     }
 
     /// The GPTK 3.0 runtime (Wine 7.7). Its folders stay where they were before
@@ -246,7 +246,7 @@ struct GameRuntime: Sendable, Equatable {
         if signedLoaderLink != nil {
             // The Wine program goes through the loader link, which iOdus makes at the start.
             if signedLoader == nil {
-                return "This build of iOdus has no signed Wine loader, so it cannot start native arm64 runtimes."
+                return "This build of MacOdus has no signed Wine loader, so it cannot start native arm64 runtimes."
             }
             if !fm.isExecutableFile(atPath: wineserver.path) {
                 return "The Wine of \(displayName) is missing in \(root.path)."

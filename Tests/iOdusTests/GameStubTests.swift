@@ -40,7 +40,7 @@ final class GameStubTests: XCTestCase {
     }
 
     func testTheRealSteepPackageIsDetected() throws {
-        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Games/iOdus/STEEP")
+        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Games/MacOdus/STEEP")
         try XCTSkipUnless(FileManager.default.fileExists(atPath: folder.path), "STEEP is not installed")
         XCTAssertEqual(GameStub.detect(in: folder)?.launcher, "Ubisoft Connect")
     }

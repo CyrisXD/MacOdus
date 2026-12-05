@@ -17,7 +17,7 @@ struct SaveBackupsView: View {
                         .font(.system(size: 20 * s))
                         .foregroundStyle(Theme.textSecondary)
                 }
-                Text("iOdus makes a backup of the Mac save before a cloud download and before a restore.")
+                Text("MacOdus makes a backup of the Mac save before a cloud download and before a restore.")
                     .font(.system(size: 18 * s))
                     .foregroundStyle(Theme.textSecondary)
                     .padding(.bottom, 10 * s)

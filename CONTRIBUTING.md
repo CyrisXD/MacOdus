@@ -1,28 +1,28 @@
-# Contributing to iOdus
+# Contributing to MacOdus
 
 Thank you for your help. This guide tells you how to report a problem, how to
 suggest a change, and how to send a pull request.
 
-iOdus is a project that one person maintains in free time. A reply can take
+MacOdus is a project that one person maintains in free time. A reply can take
 some days.
 
 ## Before you start
 
 - Read the [README](README.md), and the section [Known limits](README.md#known-limits).
-- Search the [open and closed issues](https://github.com/burghr/iOdus/issues?q=is%3Aissue).
+- Search the [open and closed issues](https://github.com/CyrisXD/MacOdus/issues?q=is%3Aissue).
   Another person possibly reported the same problem.
-- iOdus is an unofficial project. Do not report iOdus problems to Microsoft,
+- MacOdus is an unofficial project. Do not report MacOdus problems to Microsoft,
   Xbox, Apple, or CodeWeavers.
 
 ## Report a bug
 
 Use the **Bug report** form on the
-[new issue page](https://github.com/burghr/iOdus/issues/new/choose).
+[new issue page](https://github.com/CyrisXD/MacOdus/issues/new/choose).
 
 Attach the log export to the report:
 
 1. Open **Settings**.
-2. Select **Export logs**. iOdus writes a zip file to the Desktop.
+2. Select **Export logs**. MacOdus writes a zip file to the Desktop.
 3. Attach the zip file to the issue.
 
 The log export does not contain tokens, email addresses, XUIDs, your account
@@ -31,7 +31,7 @@ contain this data.
 
 ## Get games legally
 
-iOdus installs only the games that your Microsoft account owns or that Game
+MacOdus installs only the games that your Microsoft account owns or that Game
 Pass for PC gives you. We do not help with games from other sources. We close
 issues about pirated games, cracked games, or copies of games from other
 people.
@@ -41,7 +41,7 @@ people.
 Open an issue that tells:
 
 - what you want to do,
-- why the current iOdus does not let you do it,
+- why the current MacOdus does not let you do it,
 - how you think that the feature can work.
 
 ## Send a pull request
@@ -62,8 +62,8 @@ For changes to the user interface, you do not need an account:
 
 ```sh
 swift build
-.build/debug/iOdus --demo --windowed         # sample games, no account
-.build/debug/iOdus --snapshot out.png home   # one frame of a screen to a PNG file
+.build/debug/MacOdus --demo --windowed         # sample games, no account
+.build/debug/MacOdus --snapshot out.png home   # one frame of a screen to a PNG file
 ```
 
 ### Test
@@ -75,7 +75,7 @@ swift test
 ```
 
 The unit tests use no network and no Wine. They do not use the real folders
-in `~/Library/Application Support/iOdus`. Keep the new tests the same.
+in `~/Library/Application Support/MacOdus`. Keep the new tests the same.
 
 - Add tests for new logic and for bug fixes.
 - For a change to a screen, attach a screenshot (from `--snapshot`) to the
@@ -104,7 +104,7 @@ breaks this rule.
 
 ### Wine prefixes
 
-Do not run Wine tests in your real iOdus prefix. Use a separate prefix for
+Do not run Wine tests in your real MacOdus prefix. Use a separate prefix for
 manual tests. Do not rebuild the app bundle while a game runs.
 
 ### Code style
@@ -155,5 +155,5 @@ Complete each part of the template:
 
 ## License
 
-iOdus uses the [GNU General Public License version 3](LICENSE). When you send a
+MacOdus uses the [GNU General Public License version 3](LICENSE). When you send a
 pull request, you agree that your contribution uses the same license.

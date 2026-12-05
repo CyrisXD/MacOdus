@@ -68,7 +68,7 @@ struct GameDetailView: View {
                         .foregroundStyle(Theme.textSecondary)
                         .padding(.top, 8 * s)
                 } else if let launcher = game.launcher, game.installState == .notInstalled {
-                    Label("This game installs with \(launcher). iOdus cannot install it.",
+                    Label("This game installs with \(launcher). MacOdus cannot install it.",
                           systemImage: "info.circle")
                         .font(.system(size: 17 * s))
                         .foregroundStyle(Theme.textSecondary)
@@ -135,7 +135,7 @@ struct GameDetailView: View {
         let playing = model.playState.gameID == game.id
         switch status {
         case .noSaves:
-            return ("No cloud saves from iOdus yet", "icloud", Theme.textSecondary)
+            return ("No cloud saves from MacOdus yet", "icloud", Theme.textSecondary)
         case .synced(let date):
             return ("Cloud saves synced" + (date.map { " · \(Self.moment($0))" } ?? ""),
                     "checkmark.icloud", Theme.accentBright)

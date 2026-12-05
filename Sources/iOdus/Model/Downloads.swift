@@ -61,12 +61,12 @@ final class DownloadManager {
         if let path = UserDefaults.standard.string(forKey: installRootKey), !path.isEmpty {
             return URL(fileURLWithPath: path, isDirectory: true)
         }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Games/iOdus", isDirectory: true)
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Games/MacOdus", isDirectory: true)
     }
 
     nonisolated static var defaultStateFile: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("iOdus/state.json")
+            .appendingPathComponent("MacOdus/state.json")
     }
 
     private let stateFile: URL
@@ -350,14 +350,14 @@ final class DownloadManager {
         let homeURL = URL(fileURLWithPath: home).standardizedFileURL.resolvingSymlinksInPath()
         if !path.hasPrefix("/") || parts.count < 3 || clean == homeURL.path
             || clean == installRoot.map({ URL(fileURLWithPath: $0).standardizedFileURL.resolvingSymlinksInPath().path }) {
-            return "iOdus does not delete \(clean)."
+            return "MacOdus does not delete \(clean)."
         }
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: clean, isDirectory: &isFolder), isFolder.boolValue else {
             return "The game folder does not exist."
         }
         guard GameConfig.configFile(in: url) != nil else {
-            return "\(clean) has no MicrosoftGame.config, so iOdus does not delete it."
+            return "\(clean) has no MicrosoftGame.config, so MacOdus does not delete it."
         }
         return nil
     }

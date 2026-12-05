@@ -25,7 +25,7 @@ extension AppModel {
     /// The Settings line under the title.
     var vcRuntimeStatus: String {
         let count = vcRuntimeCount
-        if count.total == 0 { return "Some games need it. iOdus installs it when it makes a game prefix." }
+        if count.total == 0 { return "Some games need it. MacOdus installs it when it makes a game prefix." }
         if count.installed == count.total {
             return count.total == 1 ? "Installed. Games use Microsoft's DLLs first."
                 : "Installed in all \(count.total) runtimes. Games use Microsoft's DLLs first."
@@ -49,7 +49,7 @@ extension AppModel {
         let all = vcRuntimeInstalled
         let targets = preparedRuntimes.filter { all || !VCRuntime.isInstalled(prefix: $0.prefix) }
         guard !targets.isEmpty else {
-            showToast("iOdus installs the Visual C++ runtime when it makes a game prefix.")
+            showToast("MacOdus installs the Visual C++ runtime when it makes a game prefix.")
             objectWillChange.send()
             return
         }

@@ -17,18 +17,18 @@ enum AppUpdateError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .noArchive: "The release has no app file (iOdus-<version>.zip)."
+        case .noArchive: "The release has no app file (MacOdus-<version>.zip)."
         case .download(let text): "The download failed: \(text)"
         case .checksum: "The downloaded file does not match the checksum of the release."
-        case .unpack: "iOdus could not unpack the downloaded file."
+        case .unpack: "MacOdus could not unpack the downloaded file."
         case .notSigned: "The downloaded app has no valid signature."
-        case .wrongSigner: "The downloaded app is not signed by the iOdus developer."
+        case .wrongSigner: "The downloaded app is not signed by the MacOdus developer."
         case .notNotarized: "Apple did not notarize the downloaded app."
         case .wrongVersion(let version): "The downloaded app has a different version (\(version))."
         case .translocated:
-            "macOS runs iOdus from a temporary location. Move iOdus to Applications, open it again, and update."
-        case .notWritable(let folder): "iOdus cannot write to \(folder). Install the update from the release page."
-        case .noTeam: "This build of iOdus is not signed with a Developer ID, so it cannot update itself."
+            "macOS runs MacOdus from a temporary location. Move MacOdus to Applications, open it again, and update."
+        case .notWritable(let folder): "MacOdus cannot write to \(folder). Install the update from the release page."
+        case .noTeam: "This build of MacOdus is not signed with a Developer ID, so it cannot update itself."
         }
     }
 }
@@ -40,14 +40,14 @@ enum AppUpdateError: LocalizedError, Equatable {
 /// as the running app and notarized, replace the app bundle in one step, then
 /// quit and open the new version.
 enum AppUpdater {
-    static let bundleID = "com.burghr.iodus"
+    static let bundleID = "nz.sudolabs.macodus"
 
     // MARK: Checks before an update
 
     /// The reason that an update cannot start now, or nil.
     static func blockReason(playing: Bool, downloading: Bool) -> String? {
-        if playing { return "Stop the game first. iOdus restarts for the update." }
-        if downloading { return "Pause or finish the downloads first. iOdus restarts for the update." }
+        if playing { return "Stop the game first. MacOdus restarts for the update." }
+        if downloading { return "Pause or finish the downloads first. MacOdus restarts for the update." }
         return nil
     }
 
@@ -143,7 +143,7 @@ enum AppUpdater {
         try? FileManager.default.removeItem(at: unpacked)
         try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
         guard run("/usr/bin/ditto", ["-x", "-k", zip.path, unpacked.path]) == 0 else { throw AppUpdateError.unpack }
-        let app = unpacked.appendingPathComponent("iOdus.app")
+        let app = unpacked.appendingPathComponent("MacOdus.app")
         guard FileManager.default.fileExists(atPath: app.path) else { throw AppUpdateError.unpack }
         try verify(app: app, version: version, team: team)
         return app
@@ -194,7 +194,7 @@ enum AppUpdater {
     static func install(_ newApp: URL, replacing current: URL) throws {
         try checkReplaceable(current)
         let stage = current.deletingLastPathComponent()
-            .appendingPathComponent(".iOdus-update-\(UUID().uuidString).app")
+            .appendingPathComponent(".MacOdus-update-\(UUID().uuidString).app")
         guard run("/usr/bin/ditto", [newApp.path, stage.path]) == 0 else {
             try? FileManager.default.removeItem(at: stage)
             throw AppUpdateError.notWritable(current.deletingLastPathComponent().path)

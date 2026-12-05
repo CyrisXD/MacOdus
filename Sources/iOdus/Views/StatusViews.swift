@@ -107,7 +107,7 @@ struct StatusPanelView: View {
             Text("Notifications")
                 .font(.system(size: 24 * s, weight: .semibold))
             if model.notifications.isEmpty {
-                Text("No notifications. iOdus tells you here when a download is complete or when you unlock achievements.")
+                Text("No notifications. MacOdus tells you here when a download is complete or when you unlock achievements.")
                     .font(.system(size: 17 * s))
                     .foregroundStyle(Theme.textSecondary)
             } else {

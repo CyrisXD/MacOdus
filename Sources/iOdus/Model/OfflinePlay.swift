@@ -45,7 +45,7 @@ extension AppModel {
     /// The reason why a game cannot start without internet, or nil when it can.
     func offlineStartProblem(for game: Game, saveSync: SaveSync?) -> String? {
         if saveSync != nil {
-            return "You are offline. iOdus cannot download or upload a save without internet."
+            return "You are offline. MacOdus cannot download or upload a save without internet."
         }
         if offlineLease(for: game) == nil {
             return "You are offline, and \(game.title) has no valid offline license. Start it one time online on the offline PC of the account."
@@ -132,7 +132,7 @@ extension AppModel {
             if case .known(let status) = offlinePC, status.enabled {
                 return ("checkmark.circle", ["This Mac is the offline PC of the account."], nil)
             }
-            return ("wifi.slash", ["iOdus reads this setting when the Mac is online."], nil)
+            return ("wifi.slash", ["MacOdus reads this setting when the Mac is online."], nil)
         }
         switch offlinePC {
         case .unknown:
@@ -166,7 +166,7 @@ extension AppModel {
         libraryIndex = 0
         libraryFromCache = true
         account = .ready
-        showToast("iOdus cannot reach Xbox Live. The library is from \(cache.savedAt.formatted(date: .abbreviated, time: .omitted)).",
+        showToast("MacOdus cannot reach Xbox Live. The library is from \(cache.savedAt.formatted(date: .abbreviated, time: .omitted)).",
                   seconds: 6)
         return true
     }

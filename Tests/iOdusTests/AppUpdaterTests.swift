@@ -5,15 +5,15 @@ final class ReleaseAssetTests: XCTestCase {
     private let json = #"""
     {"tag_name":"v0.1.2","html_url":"https://github.com/o/r/releases/tag/v0.1.2","draft":false,"prerelease":false,
      "assets":[
-      {"name":"iOdus-0.1.2.dmg","browser_download_url":"https://example.invalid/iOdus-0.1.2.dmg","size":10,"digest":null},
-      {"name":"iOdus-0.1.2.zip","browser_download_url":"https://example.invalid/iOdus-0.1.2.zip","size":20,
+      {"name":"MacOdus-0.1.2.dmg","browser_download_url":"https://example.invalid/MacOdus-0.1.2.dmg","size":10,"digest":null},
+      {"name":"MacOdus-0.1.2.zip","browser_download_url":"https://example.invalid/MacOdus-0.1.2.zip","size":20,
        "digest":"sha256:40FA2C746CADEF396597624F449651D3154471D240C0B8B7F7835B3155833A37"}]}
     """#
 
     func testTheAppArchiveAndItsChecksum() throws {
         let release = try JSONDecoder().decode(ReleaseInfo.self, from: Data(json.utf8))
         let zip = try XCTUnwrap(release.appArchive)
-        XCTAssertEqual(zip.name, "iOdus-0.1.2.zip")
+        XCTAssertEqual(zip.name, "MacOdus-0.1.2.zip")
         XCTAssertEqual(zip.size, 20)
         XCTAssertEqual(zip.sha256, "40fa2c746cadef396597624f449651d3154471d240c0b8b7f7835b3155833a37")
         XCTAssertNil(release.assets[0].sha256, "No digest")
@@ -47,7 +47,7 @@ final class AppUpdaterTests: XCTestCase {
     }
 
     func testATranslocatedAppCannotUpdate() {
-        let app = URL(fileURLWithPath: "/private/var/folders/x/AppTranslocation/ABC/d/iOdus.app")
+        let app = URL(fileURLWithPath: "/private/var/folders/x/AppTranslocation/ABC/d/MacOdus.app")
         XCTAssertThrowsError(try AppUpdater.checkReplaceable(app)) { error in
             XCTAssertEqual(error as? AppUpdateError, .translocated)
         }
@@ -55,7 +55,7 @@ final class AppUpdaterTests: XCTestCase {
 
     func testAReadOnlyFolderCannotUpdate() throws {
         let folder = try tempFolder()
-        let app = folder.appendingPathComponent("iOdus.app")
+        let app = folder.appendingPathComponent("MacOdus.app")
         try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
@@ -66,21 +66,21 @@ final class AppUpdaterTests: XCTestCase {
 
     func testInstallReplacesTheBundleInPlace() throws {
         let folder = try tempFolder()
-        let current = folder.appendingPathComponent("iOdus.app")
-        let new = folder.appendingPathComponent("download/iOdus.app")
+        let current = folder.appendingPathComponent("MacOdus.app")
+        let new = folder.appendingPathComponent("download/MacOdus.app")
         for (app, text) in [(current, "old"), (new, "new")] {
             try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents"), withIntermediateDirectories: true)
             try Data(text.utf8).write(to: app.appendingPathComponent("Contents/marker"))
         }
         try AppUpdater.install(new, replacing: current)
         XCTAssertEqual(try String(contentsOf: current.appendingPathComponent("Contents/marker"), encoding: .utf8), "new")
-        let left = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".iOdus-update") }
+        let left = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".MacOdus-update") }
         XCTAssertEqual(left, [], "No staged copy stays")
     }
 
     func testChecksumMismatchStopsBeforeUnpack() throws {
         let folder = try tempFolder()
-        let zip = folder.appendingPathComponent("iOdus-9.9.9.zip")
+        let zip = folder.appendingPathComponent("MacOdus-9.9.9.zip")
         try Data("not the release".utf8).write(to: zip)
         let asset = ReleaseAsset(name: zip.lastPathComponent, url: "u", size: 15,
                                  digest: "sha256:" + String(repeating: "0", count: 64))
@@ -113,9 +113,9 @@ final class AppUpdaterTests: XCTestCase {
     }
 
     func testAnUnsignedAppIsRefused() throws {
-        let app = try tempFolder().appendingPathComponent("iOdus.app")
+        let app = try tempFolder().appendingPathComponent("MacOdus.app")
         try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
-        try Data("#!/bin/sh\n".utf8).write(to: app.appendingPathComponent("Contents/MacOS/iOdus"))
+        try Data("#!/bin/sh\n".utf8).write(to: app.appendingPathComponent("Contents/MacOS/MacOdus"))
         XCTAssertThrowsError(try AppUpdater.verify(app: app, version: "1.0", team: "3YULF6FJ6W")) { error in
             XCTAssertEqual(error as? AppUpdateError, .notSigned)
         }

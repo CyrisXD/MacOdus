@@ -108,7 +108,7 @@ enum StreamPage {
     (function () {
       if (!/(^|\\.)xbox\\.com$/.test(location.hostname)) return;
       if (navigator.mediaDevices) return;
-      const denied = () => Promise.reject(new DOMException("iOdus does not use the microphone or the camera.", "NotAllowedError"));
+      const denied = () => Promise.reject(new DOMException("MacOdus does not use the microphone or the camera.", "NotAllowedError"));
       const target = new EventTarget();
       const devices = {
         enumerateDevices: () => Promise.resolve([]),

@@ -757,12 +757,12 @@ final class AppModel: ObservableObject {
         var parts: [String] = []
         let names = result.added.map(\.title)
         switch names.count {
-        case 0: parts.append("iOdus found no new games.")
-        case 1: parts.append("iOdus found 1 game: \(names[0]).")
-        default: parts.append("iOdus found \(names.count) games: \(names.joined(separator: ", ")).")
+        case 0: parts.append("MacOdus found no new games.")
+        case 1: parts.append("MacOdus found 1 game: \(names[0]).")
+        default: parts.append("MacOdus found \(names.count) games: \(names.joined(separator: ", ")).")
         }
         if !result.copies.isEmpty {
-            parts.append("Not added, because iOdus already uses another folder for the game: \(result.copies.joined(separator: ", ")).")
+            parts.append("Not added, because MacOdus already uses another folder for the game: \(result.copies.joined(separator: ", ")).")
         }
         if !result.forgotten.isEmpty {
             parts.append("Removed from the list, because the folder is gone: \(result.forgotten.joined(separator: ", ")).")
@@ -780,7 +780,7 @@ final class AppModel: ObservableObject {
         let state = launcher.state
         if case .preparing(_, let step) = state, state != playState { showToast(step, seconds: 30) }
         if case .playing(let id) = state, playState != state {
-            showToast("\(game(id)?.title ?? "The game") is running. Press View + Menu for the iOdus menu.", seconds: 6)
+            showToast("\(game(id)?.title ?? "The game") is running. Press View + Menu for the MacOdus menu.", seconds: 6)
         }
         playState = state
         PerformanceOverlay.shared.update(playing: isPlaying, mode: overlayMode(for: playState.gameID))
@@ -815,7 +815,7 @@ final class AppModel: ObservableObject {
             return
         }
         if uploadingSaves != nil {
-            showToast("iOdus is uploading a save. Try again in a moment.")
+            showToast("MacOdus is uploading a save. Try again in a moment.")
             return
         }
         if installingVCRuntime {
@@ -851,7 +851,7 @@ final class AppModel: ObservableObject {
             do {
                 try CloudSaveStatus.backup(titleId: titleId, prefix: savePrefix(for: game), into: saveBackupRoot)
             } catch {
-                showToast("iOdus could not back up the Mac save, so it did not download the cloud save. \(error.localizedDescription)", seconds: 6)
+                showToast("MacOdus could not back up the Mac save, so it did not download the cloud save. \(error.localizedDescription)", seconds: 6)
                 return
             }
         }
@@ -897,7 +897,7 @@ final class AppModel: ObservableObject {
             showToast("Save conflict in \(game.title). Choose a save at the next start.", seconds: 8)
         default:
             showToast("The save of \(game.title) did not upload. It uploads at the next start.", seconds: 6)
-            if let line { NSLog("iOdus save sync: %@", line) }
+            if let line { NSLog("MacOdus save sync: %@", line) }
         }
         objectWillChange.send()
     }
@@ -1625,7 +1625,7 @@ final class AppModel: ObservableObject {
             return
         case .display:
             guard isUnityGame(game) else {
-                showToast("iOdus can choose the display only for Unity games now.", seconds: 5)
+                showToast("MacOdus can choose the display only for Unity games now.", seconds: 5)
                 return
             }
             options.display = Displays.next(after: options.display, in: Displays.wineOrder())
@@ -1666,7 +1666,7 @@ final class AppModel: ObservableObject {
     private func resetDisplaySettings(_ game: Game) {
         guard let path = downloads.installs[game.id]?.path,
               let unity = UnityGame.detect(in: URL(fileURLWithPath: path)) else {
-            showToast("iOdus can reset the display settings only for Unity games now.", seconds: 5)
+            showToast("MacOdus can reset the display settings only for Unity games now.", seconds: 5)
             return
         }
         guard playState.gameID != game.id else {
