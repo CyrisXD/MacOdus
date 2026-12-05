@@ -21,7 +21,7 @@ struct MessagesView: View {
             .padding(.top, 150 * s)
         }
         .background(
-            LinearGradient(colors: [Color(white: 0.10), Theme.background], startPoint: .top, endPoint: .bottom)
+            Theme.backdrop
         )
     }
 
@@ -142,7 +142,7 @@ struct ConversationView: View {
         .padding(.top, 130 * s)
         .padding(.bottom, 110 * s)
         .background(
-            LinearGradient(colors: [Color(white: 0.10), Theme.background], startPoint: .top, endPoint: .bottom)
+            Theme.backdrop
         )
     }
 

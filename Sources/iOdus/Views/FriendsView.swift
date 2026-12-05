@@ -21,7 +21,7 @@ struct FriendsView: View {
             .padding(.top, 150 * s)
         }
         .background(
-            LinearGradient(colors: [Color(white: 0.10), Theme.background], startPoint: .top, endPoint: .bottom)
+            Theme.backdrop
         )
     }
 

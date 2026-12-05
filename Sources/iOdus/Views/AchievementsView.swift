@@ -23,8 +23,7 @@ struct AchievementsView: View {
                 if let id = title.gameID, let game = model.game(id) {
                     HeroBackground(game: game)
                 } else {
-                    LinearGradient(colors: [Theme.accent.opacity(0.35), Theme.background],
-                                   startPoint: .topTrailing, endPoint: .bottomLeading)
+                    Theme.backdrop
                 }
                 Color.black.opacity(0.55)
             }
@@ -233,7 +232,7 @@ struct AchievementHubView: View {
             .padding(.top, 150 * s)
         }
         .background(
-            LinearGradient(colors: [Color(white: 0.10), Theme.background], startPoint: .top, endPoint: .bottom)
+            Theme.backdrop
         )
     }
 

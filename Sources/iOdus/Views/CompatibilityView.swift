@@ -58,7 +58,7 @@ struct CompatibilityView: View {
         .padding(.top, 150 * s)
         .foregroundStyle(Theme.textPrimary)
         .background(
-            LinearGradient(colors: [Color(white: 0.10), Theme.background], startPoint: .top, endPoint: .bottom)
+            Theme.backdrop
         )
     }
 

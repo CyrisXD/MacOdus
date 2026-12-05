@@ -10,8 +10,7 @@ struct SetupView: View {
     var body: some View {
         let s = scale
         ZStack {
-            LinearGradient(colors: [Theme.accent.opacity(0.40), Theme.background],
-                           startPoint: .topTrailing, endPoint: .bottomLeading)
+            Theme.backdrop
             VStack(alignment: .leading, spacing: 28 * s) {
                 stepBar(s)
                 switch flow.step {

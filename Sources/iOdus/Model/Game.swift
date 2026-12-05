@@ -21,7 +21,7 @@ struct Game: Identifiable, Hashable {
 
     /// Placeholder colors from the product ID, so that each game keeps its colors.
     var artColors: [Color] {
-        let palette: [Color] = [.teal, .indigo, .orange, .red, .pink, .purple, .blue, .cyan, .mint, .green, .brown]
+        let palette: [Color] = [.teal, .indigo, .orange, .red, .pink, .purple, .blue, .cyan, .brown]
         let hash = id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fff_ffff }
         return [palette[hash % palette.count], palette[(hash / 7) % palette.count].opacity(0.8)]
     }

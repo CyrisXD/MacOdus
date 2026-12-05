@@ -68,7 +68,7 @@ struct HomeView: View {
             ForEach(Array(model.recent.enumerated()), id: \.element.id) { i, game in
                 GameTile(game: game, scale: s)
                     .frame(width: i == 0 ? big : small, height: i == 0 ? big : small)
-                    .focusFrame(focusedRow && index == i, scale: s)
+                    .focusFrame(focusedRow && index == i, scale: s, anchor: i == 0 && shift == 0 ? .leading : .center)
                     .onTapGesture { model.tapHome(row: 0, index: i) }
             }
             AllGamesTile(count: model.games.count, scale: s)
@@ -139,8 +139,7 @@ struct HeroBackground: View {
                     .id(game.id)
                     .transition(.opacity)
             } else {
-                LinearGradient(colors: [Theme.accent.opacity(0.55), Theme.background],
-                               startPoint: .topTrailing, endPoint: .bottomLeading)
+                Theme.backdrop
                     .transition(.opacity)
             }
             // Dark scrim so that text and tiles stay readable.

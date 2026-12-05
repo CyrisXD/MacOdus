@@ -86,8 +86,7 @@ struct StoreView: View {
             .padding(.top, 150 * s)
         }
         .background(
-            LinearGradient(colors: [Theme.accent.opacity(0.30), Theme.background],
-                           startPoint: .top, endPoint: .center)
+            Theme.backdrop
         )
     }
 

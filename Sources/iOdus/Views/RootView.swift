@@ -7,6 +7,7 @@ struct RootView: View {
 
     var body: some View {
         RootContent()
+            .overlay { SplashOverlay() }
             .focusable()
             .focused($focused)
             .focusEffectDisabled()
@@ -164,7 +165,7 @@ struct RootContent: View {
         GeometryReader { geo in
             let s = Theme.scale(for: geo.size)
             ZStack {
-                Theme.background
+                Theme.backdrop
                 if model.account == .ready, let flow = model.setup {
                     SetupView(flow: flow, scale: s)
                 } else if model.account == .ready {
@@ -431,16 +432,11 @@ struct AccountView: View {
     var body: some View {
         let s = scale
         ZStack {
-            LinearGradient(colors: [Theme.accent.opacity(0.45), Theme.background],
-                           startPoint: .topTrailing, endPoint: .bottomLeading)
+            Theme.backdrop
             VStack(spacing: 22 * s) {
                 switch model.account {
                 case .checking, .loading:
-                    ProgressView()
-                        .controlSize(.large)
-                        .tint(.white)
-                    Text(model.account == .checking ? "Checking your account" : "Loading your library")
-                        .font(.system(size: 28 * s, weight: .semibold))
+                    EmptyView()   // The splash covers these.
                 case .signingIn:
                     ProgressView()
                         .controlSize(.large)

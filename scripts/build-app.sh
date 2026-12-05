@@ -44,6 +44,7 @@ cp "$ROOT/.build/release/iOdus" "$APP/Contents/MacOS/MacOdus"
 # The same signed binary keeps its code hash, so the Keychain items keep their access.
 cp "$BACKEND" "$APP/Contents/MacOS/xodus-cli"
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp "$ROOT/Resources/splash-sword.mp3" "$APP/Contents/Resources/splash-sword.mp3"
 cp "$LOCK" "$APP/Contents/Resources/backend-source.lock.json"
 cp "$ROOT/compat/games.json" "$APP/Contents/Resources/compat-games.json"
 for dll in $DLLS; do cp "$COMPONENTS/$dll" "$APP/Contents/Resources/runtime/"; done

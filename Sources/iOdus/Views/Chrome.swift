@@ -191,18 +191,26 @@ struct FocusFrame: ViewModifier {
     let focused: Bool
     let scale: CGFloat
     var radius: CGFloat = Theme.cornerRadius
+    /// `.leading` keeps the left edge in line with text above (the ring is then drawn inside).
+    var anchor: UnitPoint = .center
 
     func body(content: Content) -> some View {
+        let inside = anchor == .leading
         content
             .clipShape(RoundedRectangle(cornerRadius: radius * scale))
             .overlay {
                 if focused {
-                    RoundedRectangle(cornerRadius: (radius + 3) * scale)
-                        .stroke(Theme.focusRing, lineWidth: 4 * scale)
-                        .padding(-6 * scale)
+                    if inside {
+                        RoundedRectangle(cornerRadius: radius * scale)
+                            .strokeBorder(Theme.focusRing, lineWidth: 4 * scale)
+                    } else {
+                        RoundedRectangle(cornerRadius: (radius + 3) * scale)
+                            .stroke(Theme.focusRing, lineWidth: 4 * scale)
+                            .padding(-6 * scale)
+                    }
                 }
             }
-            .scaleEffect(focused ? 1.06 : 1.0)
+            .scaleEffect(focused ? (inside ? 1.03 : 1.06) : 1.0, anchor: anchor)
             .shadow(color: .black.opacity(focused ? 0.6 : 0), radius: 18 * scale, y: 8 * scale)
             .zIndex(focused ? 1 : 0)
             .animation(.easeOut(duration: 0.14), value: focused)
@@ -210,8 +218,8 @@ struct FocusFrame: ViewModifier {
 }
 
 extension View {
-    func focusFrame(_ focused: Bool, scale: CGFloat, radius: CGFloat = Theme.cornerRadius) -> some View {
-        modifier(FocusFrame(focused: focused, scale: scale, radius: radius))
+    func focusFrame(_ focused: Bool, scale: CGFloat, radius: CGFloat = Theme.cornerRadius, anchor: UnitPoint = .center) -> some View {
+        modifier(FocusFrame(focused: focused, scale: scale, radius: radius, anchor: anchor))
     }
 }
 

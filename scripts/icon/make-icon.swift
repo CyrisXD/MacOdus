@@ -25,10 +25,10 @@ let extend: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEn
 let squircle = NSBezierPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185).cgPath
 ctx.saveGState()
 ctx.setShadow(offset: CGSize(width: 0, height: 12), blur: 28, color: rgb(0, 0.45))
-ctx.addPath(squircle); ctx.setFillColor(rgb(0x0A0C11)); ctx.fillPath()
+ctx.addPath(squircle); ctx.setFillColor(rgb(0x09090B)); ctx.fillPath()
 ctx.restoreGState()
 ctx.saveGState(); ctx.addPath(squircle); ctx.clip()
-ctx.drawLinearGradient(grad([rgb(0x2A3040), rgb(0x0A0C11)], [0, 1]), start: p(512, 100), end: p(512, 924), options: extend)
+ctx.drawLinearGradient(grad([rgb(0x2E2E33), rgb(0x09090B)], [0, 1]), start: p(512, 100), end: p(512, 924), options: extend)
 
 // Backdrop (3rd argument): keys (the icon; small sizes stay plain graphite so the
 // keycaps do not turn to noise), graphite, hills, platinum, window.
@@ -64,12 +64,12 @@ case "keys":
         while x < 1024 {
             let cap = CGPath(roundedRect: CGRect(x: x, y: y, width: key, height: key), cornerWidth: 16, cornerHeight: 16, transform: nil)
             ctx.saveGState(); ctx.setShadow(offset: CGSize(width: 0, height: 5), blur: 6, color: rgb(0, 0.6))
-            ctx.addPath(cap); ctx.setFillColor(rgb(0x1F232B)); ctx.fillPath(); ctx.restoreGState()
-            fill(cap, [0x2E333D, 0x1C2027], from: p(x, y), to: p(x, y + key))
+            ctx.addPath(cap); ctx.setFillColor(rgb(0x1E1E21)); ctx.fillPath(); ctx.restoreGState()
+            fill(cap, [0x2E2E33, 0x1C1C1F], from: p(x, y), to: p(x, y + key))
             x += key + gap
         }
     }
-    ctx.drawRadialGradient(grad([rgb(0x0A0C11, 0.0), rgb(0x0A0C11, 0.75)], [0, 1]), startCenter: p(512, 512), startRadius: 160,
+    ctx.drawRadialGradient(grad([rgb(0x09090B, 0.0), rgb(0x09090B, 0.75)], [0, 1]), startCenter: p(512, 512), startRadius: 160,
                            endCenter: p(512, 512), endRadius: 620, options: extend)
 case "platinum":
     // A classic Platinum-era Mac window: pinstriped title bar, close box, grey body.
@@ -144,10 +144,10 @@ let face = buttons.copy(using: &place)!
 // Milled aluminium: a soft cast shadow, a brushed gradient, a diamond-cut edge.
 ctx.saveGState()
 ctx.setShadow(offset: CGSize(width: 0, height: 22), blur: 36, color: rgb(0, 0.7))
-ctx.addPath(pad); ctx.setFillColor(rgb(0xC5CAD2)); ctx.fillPath()
+ctx.addPath(pad); ctx.setFillColor(rgb(0xC8C8CC)); ctx.fillPath()
 ctx.restoreGState()
 ctx.saveGState(); ctx.addPath(pad); ctx.clip()
-ctx.drawLinearGradient(grad([rgb(0xFBFCFD), rgb(0xDADEE4), rgb(0xA8AEB7), rgb(0xC9CED5)], [0, 0.35, 0.8, 1]),
+ctx.drawLinearGradient(grad([rgb(0xFBFCFD), rgb(0xDEDEE1), rgb(0xABABB1), rgb(0xCBCBCF)], [0, 0.35, 0.8, 1]),
                        start: p(512, 370), end: p(512, 700), options: extend)
 // Brushing: faint horizontal grain, the material's own texture.
 var y: CGFloat = 360
@@ -158,14 +158,14 @@ while y < 720 {
 }
 ctx.restoreGState()
 ctx.saveGState(); ctx.addPath(pad); ctx.setLineWidth(6); ctx.replacePathWithStrokedPath(); ctx.clip()
-ctx.drawLinearGradient(grad([rgb(0xFFFFFF, 0.95), rgb(0xFFFFFF, 0.2), rgb(0x5B616B, 0.8)], [0, 0.5, 1]),
+ctx.drawLinearGradient(grad([rgb(0xFFFFFF, 0.95), rgb(0xFFFFFF, 0.2), rgb(0x5E5E66, 0.8)], [0, 0.5, 1]),
                        start: p(512, 370), end: p(512, 700), options: extend)
 ctx.restoreGState()
 
 // Machined recesses (⌘ and the buttons): dark anodised floor, lit lower lip.
 func recess(_ path: CGPath) {
     ctx.saveGState(); ctx.addPath(path); ctx.clip()
-    ctx.drawLinearGradient(grad([rgb(0x0B0E14), rgb(0x2A2F3A)], [0, 1]),
+    ctx.drawLinearGradient(grad([rgb(0x0C0C0E), rgb(0x2E2E33)], [0, 1]),
                            start: path.boundingBox.origin, end: p(path.boundingBox.minX, path.boundingBox.maxY), options: extend)
     ctx.restoreGState()
     ctx.saveGState(); ctx.addPath(path); ctx.clip()

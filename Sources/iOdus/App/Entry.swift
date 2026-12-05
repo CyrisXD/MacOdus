@@ -2,8 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The entry point. `--snapshot <file.png> [screen]` writes one frame of the UI
-/// to a PNG file and stops. `--export-iconset <folder>` writes the app icon
-/// files for `iconutil`. All other starts open the app. `--fullscreen` and
+/// to a PNG file and stops. All other starts open the app. `--fullscreen` and
 /// `--windowed` override the "Start in full screen" setting for one start.
 @main
 enum Entry {
@@ -15,17 +14,6 @@ enum Entry {
             let screen = i + 2 < args.count ? args[i + 2] : "home"
             MainActor.assumeIsolated {
                 Snapshot.write(to: args[i + 1], screen: screen)
-            }
-            return
-        }
-        if let i = args.firstIndex(of: "--export-iconset"), i + 1 < args.count {
-            MainActor.assumeIsolated {
-                do {
-                    try AppIconView.writeIconset(to: URL(fileURLWithPath: args[i + 1]))
-                } catch {
-                    FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
-                    exit(1)
-                }
             }
             return
         }
@@ -57,8 +45,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         MainActor.assumeIsolated {
-            // A build from `swift build` has no bundle icon, so set the Dock icon here.
-            if let icon = AppIconView.image(size: 512) { NSApp.applicationIconImage = icon }
+            // A build from `swift build` has no bundle icon: use the repository's AppIcon.icns.
+            if Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") == nil,
+               let icon = NSImage(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                   .appendingPathComponent("../../../Resources/AppIcon.icns").standardizedFileURL) {
+                NSApp.applicationIconImage = icon
+            }
             #if DEBUG
             DevRemote.install()
             #endif
