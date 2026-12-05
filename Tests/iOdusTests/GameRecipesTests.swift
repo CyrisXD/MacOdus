@@ -22,10 +22,24 @@ final class GameRecipesTests: XCTestCase {
         XCTAssertTrue(WineMono.isInstalled(in: root))
     }
 
-    func testARecipeCannotSetVariablesThatLoadCode() throws {
-        let json = #"{"schema":1,"version":2,"games":[{"ids":["abc"],"environment":{"DYLD_INSERT_LIBRARIES":"/x","WINEPREFIX":"/y","WINEDLLOVERRIDES":"a=n"}}]}"#
+    func testARecipeSetsOnlyAllowedVariables() throws {
+        let names = ["DYLD_INSERT_LIBRARIES", "WINEPREFIX", "WINEDLLOVERRIDES", "WINE_BUILTIN_BY_FILE_NAME", "XODUS_SAVE_SYNC",
+                     "XODUS_OFFLINE_IDENTITY", "XODUS_ACCOUNT_HASH", "XODUS_CONTENT_ROOTS", "IODUS_XODUS_CLI",
+                     "IODUS_WINE_LOADER", "IODUS_REAL_D3D11", "IODUS_REAL_WINHTTP", "HB_D3D12_REAL",
+                     "CX_APPLEGPTK_LIBD3DSHARED_PATH", "d3dm_mtl4", "D3DM_"]
+        let blocked = names.map { "\"\($0)\":\"x\"" }.joined(separator: ",")
+        let json = #"{"schema":1,"version":2,"games":[{"ids":["abc"],"environment":{"#
+            + blocked + #","D3DM_MTL4":"0","CX_FWD_COMPAT_GL_CTX":"1","IODUS_PLAYFAB_ADAPTER":"1"}}]}"#
         let recipes = try XCTUnwrap(GameRecipes.parse(Data(json.utf8)))
-        XCTAssertEqual(recipes.recipes["ABC"]?.environment, ["WINEDLLOVERRIDES": "a=n"])
+        XCTAssertEqual(recipes.recipes["ABC"]?.environment,
+                       ["D3DM_MTL4": "0", "CX_FWD_COMPAT_GL_CTX": "1", "IODUS_PLAYFAB_ADAPTER": "1"])
+    }
+
+    func testANumberOrBoolValueBecomesTextAndABadValueDropsOnlyItsVariable() throws {
+        let json = #"{"schema":1,"version":2,"games":[{"ids":["abc"],"environment":{"D3DM_MAX_FPS":60,"D3DM_ENABLE_METALFX":true,"D3DM_SCALE":1.5,"D3DM_LIST":[1],"D3DM_MTL4":"0"}}]}"#
+        let recipes = try XCTUnwrap(GameRecipes.parse(Data(json.utf8)))
+        XCTAssertEqual(recipes.recipes["ABC"]?.environment,
+                       ["D3DM_MAX_FPS": "60", "D3DM_ENABLE_METALFX": "1", "D3DM_SCALE": "1.5", "D3DM_MTL4": "0"])
     }
 
     func testAFileWithANewerSchemaIsIgnored() {
