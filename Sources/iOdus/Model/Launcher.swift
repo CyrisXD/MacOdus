@@ -121,6 +121,11 @@ final class GameLauncher {
                 state = .preparing(id: id, step: "Installing the Visual C++ runtime")
                 try? await runtime.installVCRuntime()
             }
+            // Wine Mono for a game with mixed-mode .NET DLLs. A failure does not stop the game.
+            if GameCompat.needsWineMono(id), !WineMono.isInstalled(in: runtime.root) {
+                state = .preparing(id: id, step: "Installing Wine Mono")
+                try? await runtime.installWineMono()
+            }
             // A new build of the runtime: update the prefix without the Wine Mono dialog.
             if runtime.needsWineUpdate() {
                 state = .preparing(id: id, step: "Updating the game runtime")

@@ -4,12 +4,13 @@ import Foundation
 /// compat/games.json in the repository. The app has a copy (Resources), and at
 /// each start it fetches the newest one, so a new recipe needs no app release.
 /// A recipe is data only: a runtime ID, environment variables (not the ones that
-/// load code or point Wine elsewhere), the VC++ runtime, and a note for the game page.
+/// load code or point Wine elsewhere), the VC++ runtime, Wine Mono, and a note for the game page.
 struct GameRecipes: Equatable {
     struct Recipe: Equatable {
         var runtime: String?
         var environment: [String: String] = [:]
         var vcRuntime = false
+        var wineMono = false
         var note: String?
     }
 
@@ -39,7 +40,8 @@ struct GameRecipes: Equatable {
         for game in games {
             let environment = (game["environment"] as? [String: String] ?? [:]).filter { allowed($0.key) }
             let recipe = Recipe(runtime: game["runtime"] as? String, environment: environment,
-                                vcRuntime: game["vcRuntime"] as? Bool ?? false, note: game["note"] as? String)
+                                vcRuntime: game["vcRuntime"] as? Bool ?? false,
+                                wineMono: game["wineMono"] as? Bool ?? false, note: game["note"] as? String)
             for id in game["ids"] as? [String] ?? [] { result.recipes[id.uppercased()] = recipe }
         }
         return result
@@ -95,6 +97,8 @@ enum GameCompat {
     }
 
     static func needsVCRuntime(_ productId: String) -> Bool { recipe(productId)?.vcRuntime ?? false }
+
+    static func needsWineMono(_ productId: String) -> Bool { recipe(productId)?.wineMono ?? false }
 
     /// A game that runs only with one runtime uses it when it is installed and the
     /// player did not choose a runtime for the game.

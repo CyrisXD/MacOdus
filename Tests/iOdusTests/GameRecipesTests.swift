@@ -7,6 +7,20 @@ final class GameRecipesTests: XCTestCase {
         XCTAssertGreaterThan(recipes.version, 0)
         XCTAssertEqual(recipes.recipes["9N4PT8HGCDHQ"]?.runtime, GameCompat.d3dmetal4Runtime, "Gears of War: E-Day")
         XCTAssertNotNil(recipes.recipes["9N4PT8HGCDHQ"]?.note)
+        XCTAssertEqual(recipes.recipes["9N4PT8HGCDHQ"]?.wineMono, true, "Its speech DLLs are mixed-mode .NET")
+    }
+
+    /// Downloads Wine Mono from WineHQ (40 MB) into a scratch runtime folder.
+    func testWineMonoInstallsIntoTheRuntime() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["IODUS_LIVE"] == "1")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("iodus-mono-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let runtime = GameRuntime.from(manifest: RuntimeManifest(id: "t", name: "t", wineVersion: "11.0", wine: "bin/wine",
+                                                  wineserver: "bin/wineserver", components: [], overrides: [:]),
+                        root: root, prefix: root.appendingPathComponent("prefix"), usesBundle: false)
+        XCTAssertFalse(WineMono.isInstalled(in: root))
+        try await runtime.installWineMono()
+        XCTAssertTrue(WineMono.isInstalled(in: root))
     }
 
     func testARecipeCannotSetVariablesThatLoadCode() throws {
