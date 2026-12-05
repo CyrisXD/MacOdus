@@ -199,6 +199,8 @@ struct RootContent: View {
                         RuntimesView(gameID: id, scale: s)
                     case .gameSettings(let id):
                         if let game = model.game(id) { GameSettingsView(game: game, scale: s) }
+                    case .compatibility(let id):
+                        if let game = model.game(id) { CompatibilityView(game: game, scale: s) }
                     }
                 } else {
                     AccountView(scale: s)
@@ -392,6 +394,9 @@ struct RootContent: View {
             default: "Change"
             }
             return [.init(.a, action), .init(.b, "Back")]
+        case .compatibility(let id):
+            let last = model.game(id).map { model.compatibilityReport(for: $0).sections.count } ?? 0
+            return model.compatibilityIndex == last ? [.init(.a, "Open"), .init(.b, "Back")] : [.init(.b, "Back")]
         }
     }
 }

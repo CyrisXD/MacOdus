@@ -12,6 +12,8 @@ struct GameRecipes: Equatable {
         var vcRuntime = false
         var wineMono = false
         var note: String?
+        /// Why the game needs the recipe: the text of the file, for the Compatibility page.
+        var why: String?
     }
 
     /// The highest file schema this app reads. A file with a higher one is ignored.
@@ -41,7 +43,8 @@ struct GameRecipes: Equatable {
             let environment = (game["environment"] as? [String: String] ?? [:]).filter { allowed($0.key) }
             let recipe = Recipe(runtime: game["runtime"] as? String, environment: environment,
                                 vcRuntime: game["vcRuntime"] as? Bool ?? false,
-                                wineMono: game["wineMono"] as? Bool ?? false, note: game["note"] as? String)
+                                wineMono: game["wineMono"] as? Bool ?? false, note: game["note"] as? String,
+                                why: game["why"] as? String)
             for id in game["ids"] as? [String] ?? [] { result.recipes[id.uppercased()] = recipe }
         }
         return result

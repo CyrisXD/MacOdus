@@ -45,3 +45,23 @@ final class GameRecipesTests: XCTestCase {
                        "https://raw.githubusercontent.com/burghr/iOdus/HEAD/compat/games.json")
     }
 }
+
+final class CompatibilityReportTests: XCTestCase {
+    func testTheGPUVariablesAreOneLine() {
+        let lines = CompatibilityReport.describe(environment: [
+            "D3DM_VENDOR_ID": "0x8086", "D3DM_DEVICE_ID": "0x56a1",
+            "D3DM_DEVICE_DESCRIPTION": "Intel(R) Arc(TM) A750 Graphics", "IODUS_PLAYFAB_ADAPTER": "1",
+        ])
+        XCTAssertEqual(lines.map(\.title), ["Shows the game Intel(R) Arc(TM) A750 Graphics", "Uses the PlayFab save proxy"])
+    }
+
+    func testAnUnknownVariableIsShownAsItIs() {
+        XCTAssertEqual(CompatibilityReport.describe(environment: ["SOME_FLAG": "2"]).map(\.title), ["Sets SOME_FLAG to 2"])
+        XCTAssertEqual(CompatibilityReport.describe(environment: ["D3DM_MTL4": "0"]).map(\.title), ["Keeps the game on Metal 3"])
+    }
+
+    func testTheRecipeKeepsItsReason() throws {
+        let recipes = try XCTUnwrap(GameRecipes.load(GameRecipes.bundledURL))
+        XCTAssertNotNil(recipes.recipes["9N4PT8HGCDHQ"]?.why)
+    }
+}
