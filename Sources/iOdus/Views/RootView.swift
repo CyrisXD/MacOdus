@@ -199,6 +199,8 @@ struct RootContent: View {
                         RuntimesView(gameID: id, scale: s)
                     case .gameSettings(let id):
                         if let game = model.game(id) { GameSettingsView(game: game, scale: s) }
+                    case .compatibility(let id):
+                        if let game = model.game(id) { CompatibilityView(game: game, scale: s) }
                     }
                 } else {
                     AccountView(scale: s)
@@ -301,7 +303,8 @@ struct RootContent: View {
                 return [.init(.a, "Select"), .init(.b, "Back"), .init(.x, "Next filter"), .init(.y, "Search")]
             }
         case .downloads:
-            guard let task = model.focusedDownload else { return [.init(.b, "Back")] }
+            let limit = ButtonHint(.y, "Speed limit")
+            guard let task = model.focusedDownload else { return [.init(.b, "Back"), limit] }
             var hints: [ButtonHint] = []
             switch task.status {
             case .running where task.canPause: hints.append(.init(.a, "Pause"))
@@ -314,7 +317,7 @@ struct RootContent: View {
             case .running, .paused, .queued: hints.append(.init(.x, "Stop"))
             default: hints.append(.init(.x, "Remove from list"))
             }
-            return hints
+            return hints + [limit]
         case .settings:
             guard let row = model.focusedSettingsRow else { return [.init(.a, "Select"), .init(.b, "Back")] }
             switch row {
@@ -384,13 +387,16 @@ struct RootContent: View {
             return id == nil ? [.init(.a, "Set as default"), .init(.b, "Back"), .init(.x, "Prepare again")]
                 : [.init(.a, "Use"), .init(.b, "Back")]
         case .gameSettings:
-            let row = GameSettingsRow(rawValue: model.gameSettingsIndex)
+            let row = model.focusedGameSettingsRow
             let action = switch row {
             case .runtime, .showInFinder: "Open"
             case .uninstall: "Uninstall"
             default: "Change"
             }
             return [.init(.a, action), .init(.b, "Back")]
+        case .compatibility(let id):
+            let last = model.game(id).map { model.compatibilityReport(for: $0).sections.count } ?? 0
+            return model.compatibilityIndex == last ? [.init(.a, "Open"), .init(.b, "Back")] : [.init(.b, "Back")]
         }
     }
 }

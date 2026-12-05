@@ -13,10 +13,16 @@ CrossOver 26.3, in name order. A patch that is already in the tree is skipped.
 | `highball-0018-macos-commit-charge-is-the-footprint.patch` | Highball engine 0018 | Wine reported address space as memory in use; Forza Horizon 6 warned about low memory. |
 | `highball-0019-advapi32-credenumerate-empty-keychain-is-not-an-error.patch` | [Highball engine 0019](https://github.com/gauthierpiarrette/highball-engine/blob/main/patches/0019-advapi32-credenumerate-empty-keychain-is-not-an-error.patch) | `CredEnumerateW` must preserve matching registry credentials when the macOS Keychain has no match. Minecraft Dungeons otherwise stalls after Microsoft sign-in. |
 | `highball-0029-concrt140-msvcp90-concurrent-vector-from-upstream.patch` | Highball engine 0029, a backport of upstream Wine de43f5434fe and d5c7ea9089e (Piotr Caban) | Forza Horizon 6 crashed in its first minute in `concrt140`. |
+| `fh6onmac-0022-mmdevapi-spatial-static-object-order.patch` | [FH6-on-Mac](https://github.com/EDM115/FH6-on-Mac) 0022 | The static objects of a spatial audio stream (7.1, 7.1.4) were given their channels in the wrong order, so side and back channels were swapped. |
+| `fh6onmac-0023-winecoreaudio-spatial-mixer-for-surround-beds.patch` | FH6-on-Mac 0023 | Core Audio plays only front left and right of a surround stream on a stereo device; Forza Horizon 6 lost its engine sound and dialogue. A surround stream on a device with fewer channels now goes through `AUSpatialMixer`. `HB_SPATIAL=0` turns it off. |
 
 The Highball patches are unchanged copies. Like Wine, they are under the
 GNU LGPL 2.1 or later (the Highball engine repository is LGPL-2.1). Thanks to
 the Highball project for finding and documenting these fixes.
+
+The FH6-on-Mac patches are unchanged copies, published under the MIT licence
+(the FH6-on-Mac repository); they change LGPL Wine code. Thanks to EDM115 for
+finding the surround audio problem.
 
 The local regression probe in `scripts/wine11-tests/credenumerate.c` writes a
 uniquely named dummy credential, verifies direct and filtered reads, deletes it,

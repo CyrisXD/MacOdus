@@ -210,20 +210,29 @@ struct GameRuntime: Sendable, Equatable {
     /// The copy of the layer in a D3DMetal 4 runtime, in front of Apple's d3d12.dll.
     var d3d12LayerTarget: URL { root.appendingPathComponent("lib/wine/x86_64-windows/d3d12.dll") }
 
+    /// The copy of the layer that Wine put in the prefix when it made the prefix.
+    /// Wine loads this copy, so it must change with the runtime's copy.
+    var d3d12LayerPrefixCopy: URL { prefix.appendingPathComponent("drive_c/windows/system32/d3d12.dll") }
+
     /// The installer copies the d3d12.dll layer into a D3DMetal 4 runtime only one time.
     /// A new app can bring a new layer, so this function copies the layer again
-    /// when the two files are different. Other runtimes have no layer.
-    /// Returns true when it changed the file in the runtime.
+    /// when the files are different: in the runtime, and in the prefix when it has a copy.
+    /// Other runtimes have no layer. Returns true when it changed a file.
     @discardableResult
     func updateD3D12Layer() throws -> Bool {
         guard extraEnvironment["WINE_BUILTIN_BY_FILE_NAME"] == RuntimeInstaller.renamedD3D12,
               FileManager.default.fileExists(atPath: d3d12LayerSource.path) else { return false }
         let layer = try Data(contentsOf: d3d12LayerSource)
-        if let installed = try? Data(contentsOf: d3d12LayerTarget), installed == layer { return false }
-        // The atomic write puts a new file in place of the old file.
-        // A Wine process that runs keeps the old file open.
-        try layer.write(to: d3d12LayerTarget, options: .atomic)
-        return true
+        var changed = false
+        for target in [d3d12LayerTarget, d3d12LayerPrefixCopy] {
+            if target == d3d12LayerPrefixCopy, !FileManager.default.fileExists(atPath: target.path) { continue }
+            if let installed = try? Data(contentsOf: target), installed == layer { continue }
+            // The atomic write puts a new file in place of the old file.
+            // A Wine process that runs keeps the old file open.
+            try layer.write(to: target, options: .atomic)
+            changed = true
+        }
+        return changed
     }
 
     /// Why the runtime cannot start games, or nil when all parts exist.
@@ -276,6 +285,31 @@ struct GameRuntime: Sendable, Equatable {
         guard let saved = try? String(contentsOf: marker, encoding: .utf8),
               let current = try? componentHash() else { return false }
         return saved == current
+    }
+
+    /// Some GDK games ship their own xgameruntime.dll beside the executable.
+    /// Wine loads that copy first, and it fails ("Game Runtime is not
+    /// installed", Gears of War: E-Day). This makes Wine load the runtime's
+    /// copy as a builtin from a WINEDLLPATH folder instead.
+    /// The folder is per runtime (Prefixes/BuiltinOverrides/<runtime>). A native
+    /// arm64 (FEX) runtime finds x86-64 builtins in an aarch64-windows folder of
+    /// WINEDLLPATH_PREPEND, as for the iOdus overlay; the others in x86_64-windows of WINEDLLPATH.
+    func useOwnXGameRuntime(gameFolder: URL, exe: String, in env: inout [String: String]) throws {
+        let fm = FileManager.default
+        let exeFolder = exe.split(whereSeparator: { $0 == "\\" || $0 == "/" }).dropLast()
+            .reduce(gameFolder) { $0.appendingPathComponent(String($1)) }
+        let ours = componentFolder.appendingPathComponent("xgameruntime.dll")
+        guard fm.fileExists(atPath: exeFolder.appendingPathComponent("xgameruntime.dll").path),
+              fm.fileExists(atPath: ours.path) else { return }
+        let path = prefix.deletingLastPathComponent().appendingPathComponent("BuiltinOverrides/\(id)")
+        let fex = family == .fex
+        let target = path.appendingPathComponent(fex ? "aarch64-windows/xgameruntime.dll" : "x86_64-windows/xgameruntime.dll")
+        try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? fm.removeItem(at: target)
+        try fm.copyItem(at: ours, to: target)
+        let key = fex ? "WINEDLLPATH_PREPEND" : "WINEDLLPATH"
+        env[key] = [path.path, env[key]].compactMap { $0 }.joined(separator: ":")
+        env["WINEDLLOVERRIDES"] = [env["WINEDLLOVERRIDES"], "xgameruntime=b"].compactMap { $0 }.joined(separator: ";")
     }
 
     /// The environment for Wine and for `xodus-cli run`.
@@ -640,6 +674,25 @@ enum GameConfig {
         guard let name = chosen?.name, isSafeRelativePath(name) else { return nil }
         return name
     }
+
+    /// The game executable behind Easy Anti-Cheat's start_protected_game.exe,
+    /// from EasyAntiCheat/Settings.json. EAC cannot load its module on macOS
+    /// (error 206), so iOdus starts this executable with EOS's null anti-cheat
+    /// client: the game itself then turns its online modes off. Nil for other games.
+    static func easyAntiCheatTarget(in gameFolder: URL, exe: String) -> String? {
+        guard exe.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last?.lowercased() == "start_protected_game.exe",
+              let data = try? Data(contentsOf: gameFolder.appendingPathComponent("EasyAntiCheat/Settings.json")),
+              let settings = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let target = settings["executable"] as? String, isSafeRelativePath(target)
+        else { return nil }
+        return target
+    }
+
+    /// The warning of the "Play without Easy Anti-Cheat" switch.
+    static let antiCheatWarning = "Uses Epic Games' own anti-cheat switch, which turns online play off. Use at your own risk."
+
+    /// EOS starts its null anti-cheat client with this variable.
+    static let nullAntiCheat = ["EOS_USE_ANTICHEATCLIENTNULL": "1"]
 
     /// A relative path without "..", so that a config cannot point outside the game.
     static func isSafeRelativePath(_ name: String) -> Bool {

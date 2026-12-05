@@ -42,6 +42,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <winternl.h>
+#include "dxil_shadingrate.h"
+#include "exception_chain.h"
 
 static HMODULE real_dll;
 static HINSTANCE self;
@@ -443,9 +446,103 @@ static BOOL resolve_append_offsets(const D3D12_INPUT_LAYOUT_DESC *in, D3D12_INPU
     return appended;
 }
 
+// ---- pixel shaders reading SV_ShadingRate (from MacGameFix, fixes/fh6-d3d12) ----------------------
+// The Metal shader converter in D3DMetal 4.0b3 makes a pixel shader's SV_ShadingRate input a varying,
+// user(sv_shadingrate0), that no vertex shader writes; Metal refuses the pipeline and D3DMetal marks it no-op
+// (Forza Horizon 6: 148 pipelines). D3DMetal reports no variable rate shading, where the input reads 0
+// (D3D12_SHADING_RATE_1X1), so the input goes over as SV_ViewportArrayIndex, which Metal supplies as 0
+// (dxil_shadingrate.c). HB_TSSHIM_SHADINGRATE=0 turns it off.
+static int keep_shadingrate;
+static BOOL fix_shadingrate(const D3D12_SHADER_BYTECODE *b, void **copy)
+{
+    char why[128]; unsigned char *buf;
+    *copy = NULL;
+    if (keep_shadingrate || !b->pShaderBytecode || b->BytecodeLength < 32 || !dxil_reads_shadingrate(b->pShaderBytecode, b->BytecodeLength))
+        return FALSE;
+    if (!(buf = malloc(b->BytecodeLength))) return FALSE;
+    memcpy(buf, b->pShaderBytecode, b->BytecodeLength);
+    if (dxil_fix_shadingrate_input(buf, b->BytecodeLength, why, sizeof why) <= 0) { LOG("pixel shader reading SV_ShadingRate left as it is: %s", why); free(buf); return FALSE; }
+    { static LONG n; LONG k = InterlockedIncrement(&n); if (k <= 3 || !(k % 100)) LOG("pixel shader reading SV_ShadingRate handed over with it read as 0 (%ld so far)", (long)k); }
+    *copy = buf;
+    return TRUE;
+}
+
+// ---- blending without a render target (from MacGameFix, fixes/fh6-d3d12) --------------------------
+// D3DMetal forces dual-source blending whenever render target 0 blends with a SRC1 factor, even in a pipeline
+// with no render target 0, and the shader converter then refuses a pixel shader that does not write exactly
+// SV_Target0 and SV_Target1 (Forza Horizon 6's shadow passes: 65 pipelines no-op). Without a render target 0
+// D3D12 blends nothing there, so the blend goes over switched off. HB_TSSHIM_UNUSED_BLEND=0 turns it off.
+static int keep_unused_blend;
+static BOOL is_src1(D3D12_BLEND b) { return b >= D3D12_BLEND_SRC1_COLOR && b <= D3D12_BLEND_INV_SRC1_ALPHA; }
+static BOOL fix_unused_blend(D3D12_BLEND_DESC *b, UINT targets, DXGI_FORMAT target0)
+{
+    D3D12_RENDER_TARGET_BLEND_DESC *t = &b->RenderTarget[0];
+    if (keep_unused_blend || !t->BlendEnable) return FALSE;
+    // render target 0's description also blends targets 1-7 unless IndependentBlendEnable
+    if (targets && (target0 != DXGI_FORMAT_UNKNOWN || !b->IndependentBlendEnable)) return FALSE;
+    if (!is_src1(t->SrcBlend) && !is_src1(t->DestBlend) && !is_src1(t->SrcBlendAlpha) && !is_src1(t->DestBlendAlpha)) return FALSE;
+    t->BlendEnable = FALSE;
+    { static LONG n; LONG k = InterlockedIncrement(&n); if (k <= 3 || !(k % 100)) LOG("dual-source blend on render target 0 of a pipeline without one switched off (%ld so far)", (long)k); }
+    return TRUE;
+}
+
+// ---- dual-source blending with a pixel shader that is not dual-source (from MacGameFix) -----------
+// With render target 0 blending on a SRC1 factor D3DMetal forces dual-source blending, and the shader converter
+// refuses unless the pixel shader writes exactly SV_Target0 and SV_Target1 ("Failed to compile fragment
+// function", the pipeline no-op). Such a pipeline would draw nothing, so its SRC1 factors become the
+// single-source ones (SRC1_COLOR -> SRC_COLOR, ...) and it draws with an approximate blend instead.
+// MacGameFix keeps this off in its FH6 build; in iOdus it is on, HB_TSSHIM_DUALSRC_FIX=0 turns it off.
+static int keep_dualsrc;
+static D3D12_BLEND single_src(D3D12_BLEND b)
+{
+    switch (b) {
+    case D3D12_BLEND_SRC1_COLOR: return D3D12_BLEND_SRC_COLOR;
+    case D3D12_BLEND_INV_SRC1_COLOR: return D3D12_BLEND_INV_SRC_COLOR;
+    case D3D12_BLEND_SRC1_ALPHA: return D3D12_BLEND_SRC_ALPHA;
+    case D3D12_BLEND_INV_SRC1_ALPHA: return D3D12_BLEND_INV_SRC_ALPHA;
+    default: return b;
+    }
+}
+static BOOL fix_dual_source(D3D12_BLEND_DESC *b, D3D12_SHADER_BYTECODE ps)
+{
+    D3D12_RENDER_TARGET_BLEND_DESC *t = &b->RenderTarget[0]; int mask, i;
+    if (keep_dualsrc || !t->BlendEnable) return FALSE;
+    if (!is_src1(t->SrcBlend) && !is_src1(t->DestBlend) && !is_src1(t->SrcBlendAlpha) && !is_src1(t->DestBlendAlpha)) return FALSE;
+    mask = ps.pShaderBytecode ? dxil_ps_target_mask(ps.pShaderBytecode, ps.BytecodeLength) : -1;
+    if (mask < 0 || mask == 3) return FALSE;   // unreadable, or really dual-source
+    for (i = 0; i < (b->IndependentBlendEnable ? 8 : 1); i++) {
+        D3D12_RENDER_TARGET_BLEND_DESC *r = &b->RenderTarget[i];
+        if (i && !is_src1(r->SrcBlend) && !is_src1(r->DestBlend) && !is_src1(r->SrcBlendAlpha) && !is_src1(r->DestBlendAlpha)) continue;
+        r->SrcBlend = single_src(r->SrcBlend); r->DestBlend = single_src(r->DestBlend);
+        r->SrcBlendAlpha = single_src(r->SrcBlendAlpha); r->DestBlendAlpha = single_src(r->DestBlendAlpha);
+    }
+    { static LONG n; LONG k = InterlockedIncrement(&n); if (k <= 3 || !(k % 100)) LOG("dual-source blend of a pixel shader writing targets %x made single-source (%ld so far)", mask, (long)k); }
+    return TRUE;
+}
+
+// What a graphics pipeline description goes to D3DMetal with: appended offsets written out, the pixel shader
+// fixed and an unused blend switched off, each only where needed. *ps is the shader copy, freed by the caller.
+static const D3D12_GRAPHICS_PIPELINE_STATE_DESC *fix_graphics_desc(const D3D12_GRAPHICS_PIPELINE_STATE_DESC *d, D3D12_GRAPHICS_PIPELINE_STATE_DESC *copy,
+                                                                   D3D12_INPUT_ELEMENT_DESC *elems, void **ps)
+{
+    BOOL layout, shader, blended; D3D12_BLEND_DESC blend;
+    *ps = NULL;
+    if (!d) return d;
+    layout = resolve_append_offsets(&d->InputLayout, elems);
+    shader = fix_shadingrate(&d->PS, ps);
+    blend = d->BlendState; blended = fix_unused_blend(&blend, d->NumRenderTargets, d->RTVFormats[0]);
+    blended |= fix_dual_source(&blend, d->PS);
+    if (!layout && !shader && !blended) return d;
+    *copy = *d;
+    if (layout) copy->InputLayout.pInputElementDescs = elems;
+    if (shader) copy->PS.pShaderBytecode = *ps;
+    if (blended) copy->BlendState = blend;
+    return copy;
+}
+
 // A pipeline state stream is a run of subobjects, each a D3D12_PIPELINE_STATE_SUBOBJECT_TYPE followed by
-// its description at that description's alignment, the pair padded to pointer size. Only the input layout
-// is rewritten; a stream with a subobject type this table does not know is passed through untouched.
+// its description at that description's alignment, the pair padded to pointer size. The input layout, the
+// pixel shader and the blend description are rewritten; a stream with a subobject type this table does not know is passed through untouched.
 static SIZE_T stream_inner_size(UINT type, SIZE_T *inner_align)
 {
     static const struct { UINT size, align; } t[] = {
@@ -477,10 +574,14 @@ static SIZE_T stream_inner_size(UINT type, SIZE_T *inner_align)
     *inner_align = t[type].align;
     return t[type].size;
 }
-static BOOL rewrite_stream(const D3D12_PIPELINE_STATE_STREAM_DESC *in, D3D12_PIPELINE_STATE_STREAM_DESC *out, void **copy, D3D12_INPUT_ELEMENT_DESC *elems)
+static BOOL rewrite_stream(const D3D12_PIPELINE_STATE_STREAM_DESC *in, D3D12_PIPELINE_STATE_STREAM_DESC *out, void **copy, void **ps_copy, D3D12_INPUT_ELEMENT_DESC *elems)
 {
-    const UINT8 *s; SIZE_T o = 0, inner_at = 0;
-    if (keep_append_offsets || !in || !in->pPipelineStateSubobjectStream || !in->SizeInBytes) return FALSE;
+    const UINT8 *s; SIZE_T o = 0, layout_at = 0, ps_at = 0, blend_at = 0, formats_at = 0;
+    D3D12_INPUT_LAYOUT_DESC layout; D3D12_SHADER_BYTECODE ps = { 0 }; D3D12_BLEND_DESC blend;
+    struct D3D12_RT_FORMAT_ARRAY formats = { { 0 }, 0 };   // no RENDER_TARGET_FORMATS subobject: no render targets
+    BOOL new_layout = FALSE, new_ps = FALSE, new_blend = FALSE; UINT8 *buf;
+    *copy = *ps_copy = NULL;
+    if (!in || !in->pPipelineStateSubobjectStream || !in->SizeInBytes) return FALSE;
     s = in->pPipelineStateSubobjectStream;
     while (o + sizeof(UINT) <= in->SizeInBytes) {
         UINT type; SIZE_T align, size, at;
@@ -488,19 +589,28 @@ static BOOL rewrite_stream(const D3D12_PIPELINE_STATE_STREAM_DESC *in, D3D12_PIP
         if (!(size = stream_inner_size(type, &align))) return FALSE;
         at = (o + sizeof(UINT) + align - 1) & ~(align - 1);
         if (at + size > in->SizeInBytes) return FALSE;
-        if (type == D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_INPUT_LAYOUT) inner_at = at;
+        if (type == D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_INPUT_LAYOUT) layout_at = at;
+        else if (type == D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PS) ps_at = at;
+        else if (type == D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_BLEND) blend_at = at;
+        else if (type == D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RENDER_TARGET_FORMATS) formats_at = at;
         o = (at + size + sizeof(void *) - 1) & ~(sizeof(void *) - 1);
     }
-    if (!inner_at) return FALSE;
-    {
-        D3D12_INPUT_LAYOUT_DESC layout; UINT8 *buf;
-        memcpy(&layout, s + inner_at, sizeof layout);
-        if (!resolve_append_offsets(&layout, elems) || !(buf = malloc(in->SizeInBytes))) return FALSE;
-        memcpy(buf, s, in->SizeInBytes);
-        layout.pInputElementDescs = elems;
-        memcpy(buf + inner_at, &layout, sizeof layout);
-        out->SizeInBytes = in->SizeInBytes; out->pPipelineStateSubobjectStream = buf; *copy = buf;
+    if (layout_at) { memcpy(&layout, s + layout_at, sizeof layout); new_layout = resolve_append_offsets(&layout, elems); }
+    if (ps_at) memcpy(&ps, s + ps_at, sizeof ps);
+    if (formats_at) memcpy(&formats, s + formats_at, sizeof formats);
+    if (blend_at) {
+        memcpy(&blend, s + blend_at, sizeof blend);
+        new_blend = fix_unused_blend(&blend, formats.NumRenderTargets, formats.RTFormats[0]);
+        new_blend |= fix_dual_source(&blend, ps);
     }
+    if (ps_at) new_ps = fix_shadingrate(&ps, ps_copy);
+    if (!new_layout && !new_ps && !new_blend) return FALSE;
+    if (!(buf = malloc(in->SizeInBytes))) { free(*ps_copy); *ps_copy = NULL; return FALSE; }
+    memcpy(buf, s, in->SizeInBytes);
+    if (new_layout) { layout.pInputElementDescs = elems; memcpy(buf + layout_at, &layout, sizeof layout); }
+    if (new_ps) { ps.pShaderBytecode = *ps_copy; memcpy(buf + ps_at, &ps, sizeof ps); }
+    if (new_blend) memcpy(buf + blend_at, &blend, sizeof blend);
+    out->SizeInBytes = in->SizeInBytes; out->pPipelineStateSubobjectStream = buf; *copy = buf;
     return TRUE;
 }
 
@@ -518,9 +628,9 @@ static HRESULT (STDMETHODCALLTYPE *real_CreateGraphicsPipelineState)(ID3D12Devic
 static HRESULT (STDMETHODCALLTYPE *real_CreateComputePipelineState)(ID3D12Device *, const D3D12_COMPUTE_PIPELINE_STATE_DESC *, REFIID, void **);
 static HRESULT STDMETHODCALLTYPE hook_CreateGraphicsPipelineState(ID3D12Device *dev, const D3D12_GRAPHICS_PIPELINE_STATE_DESC *d, REFIID riid, void **out)
 {
-    D3D12_GRAPHICS_PIPELINE_STATE_DESC copy; D3D12_INPUT_ELEMENT_DESC elems[D3D12_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT]; HRESULT hr; unsigned n;
-    if (d && resolve_append_offsets(&d->InputLayout, elems)) { copy = *d; copy.InputLayout.pInputElementDescs = elems; d = &copy; }
-    if (!dbg) return real_CreateGraphicsPipelineState(dev, d, riid, out);
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC copy; D3D12_INPUT_ELEMENT_DESC elems[D3D12_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT]; HRESULT hr; unsigned n; void *ps;
+    d = fix_graphics_desc(d, &copy, elems, &ps);
+    if (!dbg) { hr = real_CreateGraphicsPipelineState(dev, d, riid, out); free(ps); return hr; }
     EnterCriticalSection(&pso_lock);
     hr = real_CreateGraphicsPipelineState(dev, d, riid, out);
     n = pso_seq++;
@@ -529,6 +639,7 @@ static HRESULT STDMETHODCALLTYPE hook_CreateGraphicsPipelineState(ID3D12Device *
                (unsigned long long)bytecode_hash(d->VS), (unsigned long long)bytecode_hash(d->PS), (unsigned long long)bytecode_hash(d->DS),
                (unsigned long long)bytecode_hash(d->HS), (unsigned long long)bytecode_hash(d->GS), d->NumRenderTargets, (unsigned)d->RTVFormats[0],
                d->SampleDesc.Count, (unsigned long)hr);
+    free(ps);
     return hr;
 }
 static HRESULT STDMETHODCALLTYPE hook_CreateComputePipelineState(ID3D12Device *dev, const D3D12_COMPUTE_PIPELINE_STATE_DESC *d, REFIID riid, void **out)
@@ -544,10 +655,10 @@ static HRESULT STDMETHODCALLTYPE hook_CreateComputePipelineState(ID3D12Device *d
 static HRESULT (STDMETHODCALLTYPE *real_CreatePipelineState)(ID3D12Device2 *, const D3D12_PIPELINE_STATE_STREAM_DESC *, REFIID, void **);
 static HRESULT STDMETHODCALLTYPE hook_CreatePipelineState(ID3D12Device2 *dev, const D3D12_PIPELINE_STATE_STREAM_DESC *d, REFIID riid, void **out)
 {
-    D3D12_PIPELINE_STATE_STREAM_DESC copy; D3D12_INPUT_ELEMENT_DESC elems[D3D12_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT]; void *buf = NULL; HRESULT hr;
-    if (rewrite_stream(d, &copy, &buf, elems)) d = &copy;
+    D3D12_PIPELINE_STATE_STREAM_DESC copy; D3D12_INPUT_ELEMENT_DESC elems[D3D12_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT]; void *buf, *ps; HRESULT hr;
+    if (rewrite_stream(d, &copy, &buf, &ps, elems)) d = &copy;
     hr = real_CreatePipelineState(dev, d, riid, out);
-    free(buf);
+    free(buf); free(ps);
     return hr;
 }
 // A pipeline library hands back a stored pipeline only for the description it was stored with, and the
@@ -555,17 +666,19 @@ static HRESULT STDMETHODCALLTYPE hook_CreatePipelineState(ID3D12Device2 *dev, co
 static HRESULT (STDMETHODCALLTYPE *real_LoadGraphicsPipeline)(ID3D12PipelineLibrary *, LPCWSTR, const D3D12_GRAPHICS_PIPELINE_STATE_DESC *, REFIID, void **);
 static HRESULT STDMETHODCALLTYPE hook_LoadGraphicsPipeline(ID3D12PipelineLibrary *lib, LPCWSTR name, const D3D12_GRAPHICS_PIPELINE_STATE_DESC *d, REFIID riid, void **out)
 {
-    D3D12_GRAPHICS_PIPELINE_STATE_DESC copy; D3D12_INPUT_ELEMENT_DESC elems[D3D12_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT];
-    if (d && resolve_append_offsets(&d->InputLayout, elems)) { copy = *d; copy.InputLayout.pInputElementDescs = elems; d = &copy; }
-    return real_LoadGraphicsPipeline(lib, name, d, riid, out);
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC copy; D3D12_INPUT_ELEMENT_DESC elems[D3D12_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT]; void *ps; HRESULT hr;
+    d = fix_graphics_desc(d, &copy, elems, &ps);
+    hr = real_LoadGraphicsPipeline(lib, name, d, riid, out);
+    free(ps);
+    return hr;
 }
 static HRESULT (STDMETHODCALLTYPE *real_LoadPipeline)(ID3D12PipelineLibrary1 *, LPCWSTR, const D3D12_PIPELINE_STATE_STREAM_DESC *, REFIID, void **);
 static HRESULT STDMETHODCALLTYPE hook_LoadPipeline(ID3D12PipelineLibrary1 *lib, LPCWSTR name, const D3D12_PIPELINE_STATE_STREAM_DESC *d, REFIID riid, void **out)
 {
-    D3D12_PIPELINE_STATE_STREAM_DESC copy; D3D12_INPUT_ELEMENT_DESC elems[D3D12_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT]; void *buf = NULL; HRESULT hr;
-    if (rewrite_stream(d, &copy, &buf, elems)) d = &copy;
+    D3D12_PIPELINE_STATE_STREAM_DESC copy; D3D12_INPUT_ELEMENT_DESC elems[D3D12_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT]; void *buf, *ps; HRESULT hr;
+    if (rewrite_stream(d, &copy, &buf, &ps, elems)) d = &copy;
     hr = real_LoadPipeline(lib, name, d, riid, out);
-    free(buf);
+    free(buf); free(ps);
     return hr;
 }
 static HRESULT (STDMETHODCALLTYPE *real_CreatePipelineLibrary)(ID3D12Device1 *, const void *, SIZE_T, REFIID, void **);
@@ -792,11 +905,30 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         { char v[8]; pass_depth_resolve = GetEnvironmentVariableA("HB_TSSHIM_DEPTHRESOLVE", v, sizeof v) == 1 && v[0] == '1'; }
         { char v[8]; claim_atomic64 = GetEnvironmentVariableA("HB_TSSHIM_ATOMIC64", v, sizeof v) == 1 && v[0] == '1'; }
         { char v[8]; keep_append_offsets = GetEnvironmentVariableA("HB_TSSHIM_APPEND_OFFSETS", v, sizeof v) == 1 && v[0] == '0'; }
+        { char v[8]; keep_shadingrate = GetEnvironmentVariableA("HB_TSSHIM_SHADINGRATE", v, sizeof v) == 1 && v[0] == '0'; }
+        { char v[8]; keep_unused_blend = GetEnvironmentVariableA("HB_TSSHIM_UNUSED_BLEND", v, sizeof v) == 1 && v[0] == '0'; }
+        { char v[8]; keep_dualsrc = GetEnvironmentVariableA("HB_TSSHIM_DUALSRC_FIX", v, sizeof v) == 1 && v[0] == '0'; }
         if (!load_real()) return FALSE;
         RESOLVE(D3D12CoreCreateLayeredDevice); RESOLVE(D3D12CoreGetLayeredDeviceSize); RESOLVE(D3D12CoreRegisterLayers);
         RESOLVE(D3D12CreateRootSignatureDeserializer); RESOLVE(D3D12CreateVersionedRootSignatureDeserializer);
         RESOLVE(D3D12EnableExperimentalFeatures); RESOLVE(D3D12GetDebugInterface); RESOLVE(D3D12SerializeRootSignature);
         RESOLVE(D3D12SerializeVersionedRootSignature); RESOLVE(GetBehaviorValue);
+        // Forza Horizon 6's exception chain (exception_chain.h), once nothing above can make this DLL fail to
+        // load: ntdll.dll then calls into it for good, so it is pinned first. One line about it, and the game's
+        // build, goes to C:\windows\temp\iodus-exception-chain.txt.
+        {
+            HMODULE pinned; const char *why = "this DLL could not be pinned"; FILE *f;
+            IMAGE_NT_HEADERS *exe = RtlImageNtHeader(GetModuleHandleW(NULL));
+            if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)(void *)DllMain, &pinned))
+                chain_install(&why);
+            if ((f = fopen("C:\\windows\\temp\\iodus-exception-chain.txt", "w"))) {
+                fprintf(f, "exception chain: %s; game build %08lx size %08lx checksum %08lx\n", why,
+                        exe ? (unsigned long)exe->FileHeader.TimeDateStamp : 0, exe ? (unsigned long)exe->OptionalHeader.SizeOfImage : 0,
+                        exe ? (unsigned long)exe->OptionalHeader.CheckSum : 0);
+                fclose(f);
+            }
+            if (strncmp(why, "not a tested", 12)) fprintf(stderr, "iOdus d3d12: exception chain: %s\n", why);
+        }
         LOG("loaded in front of the real d3d12.dll");
     }
     return TRUE;

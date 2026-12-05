@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "version": 3,
+  "games": [
+    {
+      "title": "DIRT 5",
+      "ids": ["9PJGM0T0827V"],
+      "why": "The game stops with \"The chosen D3D device doesn't support depth bounds testing\". D3DMetal has depth bounds support but turns it on only for God of War Ragnarok. With that game's executable name, D3DMetal reports the feature (tested: D3D12_FEATURE_D3D12_OPTIONS2).",
+      "environment": { "D3DM_EXE_OVERRIDE": "GoWR.exe" }
+    },
+    {
+      "title": "Grim Fandango Remastered",
+      "ids": ["9PC288TN7R8K"],
+      "why": "The game asks for an OpenGL 3.3 core context without the forward-compatible flag. macOS has only forward-compatible core contexts, so the Mac driver refuses it; CrossOver's switch adds the flag (issue #4; the Wine 11 runtime also needs winemac-wgl-no-error.patch).",
+      "environment": { "CX_FWD_COMPAT_GL_CTX": "1" }
+    },
+    {
+      "title": "Forza Horizon 6",
+      "ids": ["9NR1R1XWLCNB", "9N431PX143P8", "9N4XW3N02MNJ"],
+      "why": "The game package and the Standard and Premium Edition bundles. D3DMetal reports an AMD GPU, the game then takes an AMD-only path and crashes; with an Intel GPU it starts (found by Highball). It needs DirectX 12 enhanced barriers, so D3DMetal 4 only (D3DMetal 3: FH205). Its PlayFab save library stops with E:0-17-4 without the save proxy from Xodus Nexus. Wine's concrt140 has no _Concurrent_queue_iterator_base_v4, so it needs Microsoft's VC++ runtime.",
+      "runtime": "crossover-26.3-d3dm4",
+      "vcRuntime": true,
+      "environment": {
+        "IODUS_PLAYFAB_ADAPTER": "1",
+        "D3DM_VENDOR_ID": "0x8086",
+        "D3DM_DEVICE_ID": "0x56a1",
+        "D3DM_DEVICE_DESCRIPTION": "Intel(R) Arc(TM) A750 Graphics"
+      }
+    },
+    {
+      "title": "Minecraft Legends",
+      "ids": ["9N98Z825TNFW", "9MV69L4JSD31"],
+      "why": "A DirectX 12 GDK title that requires the D3DMetal 4 runtime.",
+      "runtime": "crossover-26.3-d3dm4"
+    },
+    {
+      "title": "Gears of War: E-Day",
+      "ids": ["9N4PT8HGCDHQ"],
+      "why": "With the GPTK 3 runtime the game calls a null pointer at start; it runs with D3DMetal 4. Easy Anti-Cheat cannot load on macOS; with the player's opt-in (Play without Easy Anti-Cheat), iOdus starts the game with EOS's null anti-cheat client and the game offers its offline mode (tested 2026-12-05). Its speech DLLs are mixed-mode .NET, so it needs Wine Mono (mscoree assertion without it).",
+      "runtime": "crossover-26.3-d3dm4",
+      "wineMono": true,
+      "note": "Campaign only. Easy Anti-Cheat does not run on a Mac: turn on Play without Easy Anti-Cheat in the game settings (at your own risk), then choose Offline mode when the game cannot log in."
+    }
+  ]
+}

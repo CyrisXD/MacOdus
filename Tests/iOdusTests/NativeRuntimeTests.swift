@@ -103,6 +103,24 @@ final class NativeRuntimeTests: XCTestCase {
         XCTAssertNotNil(runtime.problem(signedLoader: nil), "An app without the loader cannot start it")
     }
 
+    /// A game with its own xgameruntime.dll gets the runtime's copy as a builtin, from a
+    /// folder of that runtime: aarch64-windows in WINEDLLPATH_PREPEND on a native arm64 runtime.
+    func testTheGamesOwnXGameRuntimeIsReplacedPerRuntime() throws {
+        let (native, components) = try makeRuntime()
+        try Data("OURS".utf8).write(to: components.appendingPathComponent("xgameruntime.dll"))
+        let game = components.deletingLastPathComponent().appendingPathComponent("game/bin")
+        try FileManager.default.createDirectory(at: game, withIntermediateDirectories: true)
+        try Data("THEIRS".utf8).write(to: game.appendingPathComponent("xgameruntime.dll"))
+
+        var env = ["WINEDLLPATH_PREPEND": "/engine"]
+        try native.useOwnXGameRuntime(gameFolder: game.deletingLastPathComponent(), exe: "bin\\game.exe", in: &env)
+        let folder = native.prefix.deletingLastPathComponent().appendingPathComponent("BuiltinOverrides/highball-arm64-r5")
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("aarch64-windows/xgameruntime.dll"), encoding: .utf8), "OURS")
+        XCTAssertEqual(env["WINEDLLPATH_PREPEND"], folder.path + ":/engine")
+        XCTAssertNil(env["WINEDLLPATH"])
+        XCTAssertEqual(env["WINEDLLOVERRIDES"], "xgameruntime=b")
+    }
+
     func testOtherRuntimesHaveNoOverlayOrLoader() throws {
         let work = try tempFolder()
         let plain = RuntimeManifest(id: "crossover-26.3", name: "CrossOver 26.3 Wine", wineVersion: "11.0", wine: "bin/wine",

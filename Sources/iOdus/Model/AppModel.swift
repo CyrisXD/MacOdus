@@ -17,6 +17,7 @@ enum Screen: Hashable {
     case saveBackups(Game.ID)
     case runtimes(Game.ID?)         // nil: the default runtime (Settings)
     case gameSettings(Game.ID)      // The runtime, Retina mode, and overlay of one game
+    case compatibility(Game.ID)     // The recipe of one game, in words
 }
 
 enum Direction {
@@ -240,6 +241,8 @@ final class AppModel: ObservableObject {
     @Published var settingsFocus: SettingsFocus = .categories
     @Published var settingsIndex = 0          // The row in the current category
     @Published var gameSettingsIndex = 0
+    /// The focused section of the Compatibility page; the last row opens the recipe file.
+    @Published var compatibilityIndex = 0
     let updateChecker = UpdateChecker()
     @Published var appUpdate: AppUpdateState = .idle
     var updateTimer: Timer?
@@ -315,6 +318,13 @@ final class AppModel: ObservableObject {
         let stub = GameStub.detect(in: URL(fileURLWithPath: path))
         stubCache[path] = .some(stub)
         return stub
+    }
+
+    /// Whether the installed game starts through Easy Anti-Cheat (start_protected_game.exe).
+    func usesEasyAntiCheat(_ game: Game) -> Bool {
+        guard let path = downloads.installs[game.id]?.path else { return false }
+        let folder = URL(fileURLWithPath: path)
+        return GameConfig.executable(in: folder).flatMap { GameConfig.easyAntiCheatTarget(in: folder, exe: $0) } != nil
     }
 
     func isUnityGame(_ game: Game) -> Bool {
@@ -420,8 +430,16 @@ final class AppModel: ObservableObject {
         case .library: libraryFocus = .search
         case .store: storeFocus = .search
         case .home: openLibrarySearch()
+        case .downloads: cycleDownloadLimit()   // Y on Downloads: the next speed limit
         default: break
         }
+    }
+
+    /// The next download speed limit, for running downloads too.
+    func cycleDownloadLimit() {
+        AppSettings.downloadLimitKiB = AppSettings.nextDownloadLimit(after: AppSettings.downloadLimitKiB)
+        downloads.applyDownloadLimit()
+        objectWillChange.send()
     }
 
     /// The search box of the top bar on the home screen: open the library with the search active.
@@ -516,6 +534,7 @@ final class AppModel: ObservableObject {
         }
         self.cli = cli
         Task { await loadCloudGames() }
+        Task { await GameRecipes.refresh() }
         downloads.cli = cli
         launcher.cli = cli
         if setup == nil { checkSetupAtStart() }
@@ -1074,6 +1093,14 @@ final class AppModel: ObservableObject {
         case .saveBackups: moveBackups(direction)
         case .runtimes: moveRuntimes(direction)
         case .gameSettings: moveGameSettings(direction)
+        case .compatibility(let id):
+            guard let game = game(id) else { return }
+            let last = compatibilityReport(for: game).sections.count
+            switch direction {
+            case .up: compatibilityIndex = max(0, compatibilityIndex - 1)
+            case .down: compatibilityIndex = min(last, compatibilityIndex + 1)
+            default: break
+            }
         }
     }
 
@@ -1146,6 +1173,7 @@ final class AppModel: ObservableObject {
             case .offlinePC: offlinePCAction()
             case .installFolder: chooseInstallFolder()
             case .rescan: rescanInstallFolder()
+            case .downloadLimit: cycleDownloadLimit()
             case .runtime: openRuntimes(gameID: nil)
             case .vcRuntime: installVCRuntime()
             case .fullScreen:
@@ -1204,7 +1232,13 @@ final class AppModel: ObservableObject {
             chooseRuntime()
         case .gameSettings(let id):
             guard let game = game(id) else { return }
-            chooseGameSetting(GameSettingsRow.allCases[gameSettingsIndex], game: game)
+            let rows = gameSettingsRows(game)
+            guard rows.indices.contains(gameSettingsIndex) else { return }
+            chooseGameSetting(rows[gameSettingsIndex], game: game)
+        case .compatibility(let id):
+            guard let game = game(id), compatibilityIndex == compatibilityReport(for: game).sections.count,
+                  let url = recipeSourceURL else { return }
+            NSWorkspace.shared.open(url)
         }
     }
 
@@ -1434,6 +1468,9 @@ final class AppModel: ObservableObject {
         case .gameSettings:
             gameSettingsIndex = 0
             stack.append(.gameSettings(game.id))
+        case .compatibility:
+            compatibilityIndex = 0
+            stack.append(.compatibility(game.id))
         case .uninstall:
             requestUninstall(game)
         }
@@ -1490,6 +1527,7 @@ final class AppModel: ObservableObject {
         if isCloudGame(game) { actions.append(.stream) }
         actions.append(.achievements)
         if game.installState == .installed { actions.append(.gameSettings) }
+        if GameCompat.recipe(game.id) != nil { actions.append(.compatibility) }
         if hasSaveBackups(game) { actions.append(.saves) }
         return actions
     }
@@ -1571,10 +1609,23 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// The rows of a game's settings page: the Easy Anti-Cheat row only for a game that uses it.
+    func gameSettingsRows(_ game: Game) -> [GameSettingsRow] {
+        GameSettingsRow.allCases.filter { $0 != .antiCheat || usesEasyAntiCheat(game) }
+    }
+
+    /// The focused row of the Game settings page.
+    var focusedGameSettingsRow: GameSettingsRow? {
+        guard case .gameSettings(let id) = screen, let game = game(id) else { return nil }
+        let rows = gameSettingsRows(game)
+        return rows.indices.contains(gameSettingsIndex) ? rows[gameSettingsIndex] : nil
+    }
+
     private func moveGameSettings(_ d: Direction) {
+        guard case .gameSettings(let id) = screen, let game = game(id) else { return }
         switch d {
         case .up: gameSettingsIndex = max(0, gameSettingsIndex - 1)
-        case .down: gameSettingsIndex = min(GameSettingsRow.allCases.count - 1, gameSettingsIndex + 1)
+        case .down: gameSettingsIndex = min(gameSettingsRows(game).count - 1, gameSettingsIndex + 1)
         default: break
         }
     }
@@ -1611,6 +1662,10 @@ final class AppModel: ObservableObject {
             options.display = Displays.next(after: options.display, in: Displays.wineOrder())
             gameOptions.set(game.id, options)
             if running { showToast("The display changes when you start the game again.", seconds: 5) }
+        case .antiCheat:
+            options.withoutAntiCheat = options.withoutAntiCheat == true ? nil : true
+            gameOptions.set(game.id, options)
+            if options.withoutAntiCheat == true { showToast(GameConfig.antiCheatWarning, seconds: 6) }
         case .retina:
             options.retina.toggle()
             gameOptions.set(game.id, options)
@@ -1729,6 +1784,7 @@ final class AppModel: ObservableObject {
 enum DetailAction: Int, CaseIterable {
     case primary, achievements, stream
     case gameSettings   // Only for an installed game
+    case compatibility  // Only for a game with a recipe
     case uninstall      // Only for an installed game
     case saves          // Only when the title has save backups; always the last button
 
@@ -1747,6 +1803,7 @@ enum DetailAction: Int, CaseIterable {
         case .achievements: return "Achievements"
         case .stream: return "Stream"
         case .gameSettings: return "Game settings"
+        case .compatibility: return "Compatibility"
         case .uninstall: return "Uninstall"
         case .saves: return "Save backups"
         }
@@ -1767,6 +1824,7 @@ enum DetailAction: Int, CaseIterable {
         case .achievements: return "trophy.fill"
         case .stream: return "cloud.fill"
         case .gameSettings: return "slider.horizontal.3"
+        case .compatibility: return "wrench.and.screwdriver"
         case .uninstall: return "trash"
         case .saves: return "clock.arrow.circlepath"
         }
@@ -1774,7 +1832,7 @@ enum DetailAction: Int, CaseIterable {
 }
 
 enum SettingsRow: Int, CaseIterable {
-    case account, installFolder, rescan, fullScreen, performance, appUpdate, releaseNotes, updates, prereleases, runtime, vcRuntime,
+    case account, installFolder, downloadLimit, rescan, fullScreen, performance, appUpdate, releaseNotes, updates, prereleases, runtime, vcRuntime,
          backend, exportLogs, about, offlinePC
 }
 
@@ -1827,7 +1885,7 @@ enum SettingsCategory: Int, CaseIterable {
     var rows: [SettingsRow] {
         switch self {
         case .account: [.account, .offlinePC]
-        case .games: [.installFolder, .rescan]
+        case .games: [.installFolder, .downloadLimit, .rescan]
         case .display: [.fullScreen, .performance]
         case .runtimes: [.runtime, .vcRuntime]
         case .updates: [.appUpdate, .releaseNotes, .updates, .prereleases]

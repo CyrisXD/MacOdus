@@ -69,10 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        MainActor.assumeIsolated {
-            AppModel.shared.downloads.stopForQuit()
-            AppModel.shared.launcher.shutdown()
-        }
+        MainActor.assumeIsolated { QuitSteps.run() }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -85,6 +82,7 @@ enum Snapshot {
         model.startDemo()
         switch screen {
         case "library": model.stack = [.home, .library]
+        case "homemove": model.homeIndex[0] = 3     // The large tile follows the selection.
         case "detail":
             model.storeDetails[model.games[0].id] = MockLibrary.storeDetails
             model.stack = [.home, .detail(model.games[0].id)]
@@ -303,8 +301,6 @@ enum Snapshot {
     }
 }
 
-/// SIGTERM and SIGHUP (for example a closed Terminal window) stop iOdus in the
-/// same way as a normal quit, so that no download or game is left without an owner.
 /// Small user settings in UserDefaults.
 enum AppSettings {
     static let startFullScreenKey = "startFullScreen"
@@ -331,6 +327,25 @@ enum AppSettings {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "performanceOverlay") }
     }
 
+    /// The download speed limit in KiB/s. 0 is no limit, the default.
+    static var downloadLimitKiB: Int {
+        get { UserDefaults.standard.integer(forKey: "downloadLimitKiB") }
+        set { UserDefaults.standard.set(newValue, forKey: "downloadLimitKiB") }
+    }
+
+    /// The choices of Settings > Games > Download speed, in MB/s (0: no limit).
+    static let downloadLimitSteps = [0, 2, 5, 10, 20, 50, 100]
+
+    static func downloadLimitText(_ kib: Int) -> String {
+        kib == 0 ? "No limit" : "\(kib / 1024) MB/s"
+    }
+
+    /// The next choice after the current one, back to no limit after the last.
+    static func nextDownloadLimit(after kib: Int) -> Int {
+        let steps = downloadLimitSteps.map { $0 * 1024 }
+        return steps.first { $0 > kib } ?? 0
+    }
+
     static var vcRuntimeWanted: Bool {
         get { UserDefaults.standard.bool(forKey: "vcRuntimeWanted") }
         set { UserDefaults.standard.set(newValue, forKey: "vcRuntimeWanted") }
@@ -343,22 +358,3 @@ enum AppSettings {
     }
 }
 
-enum QuitSignals {
-    nonisolated(unsafe) private static var sources: [DispatchSourceSignal] = []
-
-    static func install() {
-        for number in [SIGTERM, SIGHUP] {
-            signal(number, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
-            source.setEventHandler {
-                MainActor.assumeIsolated {
-                    AppModel.shared.downloads.stopForQuit()
-                    AppModel.shared.launcher.shutdown()
-                }
-                exit(0)
-            }
-            source.resume()
-            sources.append(source)
-        }
-    }
-}

@@ -8,9 +8,24 @@ struct DownloadsView: View {
     var body: some View {
         let s = scale
         VStack(alignment: .leading, spacing: 18 * s) {
-            Text("Downloads")
-                .font(.system(size: 40 * s, weight: .semibold))
-                .padding(.bottom, 10 * s)
+            // The speed limit is the subtitle of the page; Y (in the hints) changes it.
+            VStack(alignment: .leading, spacing: 10 * s) {
+                Text("Downloads")
+                    .font(.system(size: 40 * s, weight: .semibold))
+                let kib = AppSettings.downloadLimitKiB
+                HStack(spacing: 6 * s) {
+                    Image(systemName: "gauge.with.dots.needle.50percent")
+                    Text("Speed limit:")
+                    Text(kib == 0 ? "None" : AppSettings.downloadLimitText(kib))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(kib == 0 ? Theme.textPrimary : Theme.buttonY)
+                }
+                .font(.system(size: 18 * s))
+                .foregroundStyle(Theme.textSecondary)
+                .contentShape(Rectangle())
+                .onTapGesture { model.cycleDownloadLimit() }
+            }
+            .padding(.bottom, 10 * s)
             if model.downloadTasks.isEmpty {
                 Text("There are no downloads. Choose a game and select Install.")
                     .font(.system(size: 22 * s))
@@ -26,7 +41,7 @@ struct DownloadsView: View {
             Spacer()
         }
         .foregroundStyle(Theme.textPrimary)
-        .frame(maxWidth: 1300 * s, alignment: .leading)
+        .frame(maxWidth: 1100 * s, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.sidePadding * s)
         .padding(.top, 150 * s)
