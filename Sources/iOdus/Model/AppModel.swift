@@ -189,6 +189,15 @@ final class AppModel: ObservableObject {
     /// The games a search found, before the filters.
     var storeSearchItems: [StoreItem] = []
     var storeBrowseItems: [StoreItem] = []
+    /// The position in `storeBrowse.all` of the next game a "See all" page loads.
+    var storeBrowseNext = 0
+    /// The furthest tile of the grid that has shown, to keep loading ahead of it.
+    var storeBrowseSeen = 0
+    var storeBrowseLoading = false
+    /// Games of a "See all" page whose batch failed to load.
+    @Published var storeBrowseMissing = 0
+    /// Tests replace the catalog request of one "See all" batch.
+    var storeBatchFetch: (([String], Bool) async throws -> [StoreItem])?
     /// The details of each Store page, by product ID.
     @Published var storeDetails: [String: StoreDetails] = [:]
     /// The media item that the full-screen viewer shows, or nil.

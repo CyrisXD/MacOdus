@@ -270,6 +270,7 @@ struct StoreView: View {
                         .frame(width: tile, height: tile)
                         .focusFrame(model.storeFocus == .results && model.storeResultIndex == i, scale: s)
                         .onTapGesture { model.tapStoreResult(i) }
+                        .onAppear { model.storeTileShown(i) }
                 }
             }
         }
@@ -312,13 +313,14 @@ struct StoreView: View {
     private var browseLine: String {
         let total = model.storeBrowse?.all.count ?? 0
         let order = model.storeFilter.sort.title(search: false)
-        switch model.storeSearchState {
-        case .loading: return "Loading \(total) games…"
-        case .failed(let message): return "Not all games could load: \(message)"
-        default:
-            let shown = model.storeResults.count
-            return model.storeSearch.isEmpty ? "\(shown) games, \(order)" : "\(shown) of \(model.storeBrowseItems.count) games, \(order)"
-        }
+        let shown = model.storeResults.count
+        // Until every batch has loaded, the count is of the whole list.
+        let more = model.storeBrowseNext < total
+        let filtered = !model.storeSearch.isEmpty || model.storeFilter.genre != nil || model.storeFilter.players != nil
+        var line = !filtered && !more ? "\(shown) games, \(order)"
+                                      : "\(shown) of \(more ? total : model.storeBrowseItems.count) games, \(order)"
+        if model.storeBrowseMissing > 0 { line += ". \(model.storeBrowseMissing) could not load." }
+        return line
     }
 
     @ViewBuilder

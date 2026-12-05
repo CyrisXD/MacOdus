@@ -184,6 +184,36 @@ final class SocialStoreTests: XCTestCase {
         XCTAssertFalse(model.showsStoreResults)
     }
 
+    @MainActor
+    func testSeeAllLoadsAheadOfTheGridAndDropsOnlyAFailedBatch() async throws {
+        let model = AppModel()
+        let ids = (0..<120).map { String(format: "9N%010d", $0) }
+        let item = { (id: String) in StoreItem(id: id, title: "Game \(id.suffix(3))", gamePass: true) }
+        var requests: [[String]] = []
+        model.storeBatchFetch = { batch, _ in
+            requests.append(batch)
+            if batch.first == ids[45] { throw BackendError.failed("offline") }
+            return batch.map(item)
+        }
+        model.openStoreBrowse(StoreRow(id: "all", title: "All", items: ids.prefix(20).map(item), all: ids))
+        for _ in 0..<50 where model.storeBrowseLoading { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(requests.map(\.count), [25], "One batch of 25 keeps the grid four rows ahead.")
+        XCTAssertEqual(model.storeResults.count, 45)
+
+        model.storeTileShown(40)
+        for _ in 0..<50 where model.storeBrowseLoading { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(model.storeBrowseMissing, 25, "The failed batch drops only its own games.")
+        XCTAssertEqual(model.storeResults.count, 70)
+        XCTAssertFalse(model.storeResults.contains { $0.id == ids[50] })
+
+        model.storeFilter.sort = .alphabetical
+        model.filterStoreBrowse()
+        for _ in 0..<100 where model.storeBrowseLoading { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(model.storeBrowseNext, 120, "A to Z loads the rest of the list.")
+        XCTAssertEqual(model.storeResults.count, 95)
+        XCTAssertEqual(model.storeResults.map(\.title), model.storeResults.map(\.title).sorted())
+    }
+
     func testStoreDetailsParseTheCatalogShape() throws {
         let json = ##"""
         {"Products":[{"ProductId":"9NGLST31DG26",
