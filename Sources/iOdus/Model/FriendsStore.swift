@@ -110,17 +110,17 @@ extension AppModel {
         }
         do {
             async let recentIDs = catalog.recentGamePass()
-            async let allIDs = catalog.gamePassList(StoreCatalog.allPCGamePass)
-            // The smaller lists are extras: a failure leaves out the row, not the Store.
+            // All, Coming and Leaving are extras: a failure leaves out the row, not the Store.
+            async let allIDs = try? catalog.gamePassList(StoreCatalog.allPCGamePass)
             async let comingIDs = try? catalog.gamePassList(StoreCatalog.comingToGamePass)
             async let leavingIDs = try? catalog.gamePassList(StoreCatalog.leavingGamePass)
             async let trendingList = catalog.trending()
-            let all = try await allIDs
+            let all = await allIDs ?? []
             let candidates: [StoreRow?] = [
                 try await gamePassRow("recent", "Recently added to PC Game Pass", recentIDs, included: true),
-                try await gamePassRow("all", "All PC Game Pass games (\(all.count))", all, included: true),
-                try await gamePassRow("coming", "Coming to PC Game Pass", await comingIDs ?? [], included: false),
-                try await gamePassRow("leaving", "Leaving PC Game Pass soon", await leavingIDs ?? [], included: true),
+                (try? await gamePassRow("all", "All PC Game Pass games (\(all.count))", all, included: true)) ?? nil,
+                (try? await gamePassRow("coming", "Coming to PC Game Pass", await comingIDs ?? [], included: false)) ?? nil,
+                (try? await gamePassRow("leaving", "Leaving PC Game Pass soon", await leavingIDs ?? [], included: true)) ?? nil,
             ]
             let trending = try await catalog.items(trendingList)
             var rows = candidates.compactMap { $0 }
@@ -197,6 +197,7 @@ extension AppModel {
             case .up: if storeResultIndex - c >= 0 { storeResultIndex -= c } else { storeFocus = .search }
             case .down: if n > 0 { storeResultIndex = min(n - 1, storeResultIndex + c) }
             }
+            loadStoreBrowse()
         }
     }
 
@@ -291,42 +292,27 @@ extension AppModel {
     }
 
     /// "See all": every game of a row in the result grid. The games of the row
-    /// show at once; the rest load from the display catalog.
+    /// show at once; the rest load from the display catalog, one batch at a time.
     func openStoreBrowse(_ row: StoreRow) {
         storeSearchTask?.cancel()
         storeBrowse = row
         storeBrowseItems = row.items
+        storeBrowseNext = min(Self.storeRowLength, row.all.count)
+        storeBrowseSeen = 0
+        storeBrowseLoading = false
+        storeBrowseMissing = 0
         storeSearch = ""
         storeResultIndex = 0
         storeFocus = .results
+        storeSearchState = .ready
         filterStoreBrowse()
-        // Demo mode has no network: the page shows the games of the row.
-        if demo {
-            storeSearchState = .ready
-            return
-        }
-        storeSearchState = .loading
-        let included = row.items.first?.gamePass ?? false
-        let catalog = StoreCatalog(session: ImageStore.shared.session, market: market)
-        storeSearchTask = Task {
-            do {
-                let items = try await catalog.items(row.all.map { ($0, nil as String?) }, gamePass: included)
-                guard !Task.isCancelled, storeBrowse?.id == row.id else { return }
-                storeBrowseItems = items
-                for item in items { storeItems[item.id] = item }
-                filterStoreBrowse()
-                storeSearchState = .ready
-            } catch {
-                guard !Task.isCancelled else { return }
-                storeSearchState = .failed(error.localizedDescription)
-            }
-        }
     }
 
     func closeStoreBrowse() {
         storeSearchTask?.cancel()
         storeBrowse = nil
         storeBrowseItems = []
+        storeBrowseLoading = false
         storeSearch = ""
         storeResults = []
         storeResultIndex = 0
@@ -337,6 +323,52 @@ extension AppModel {
     func filterStoreBrowse() {
         storeResults = StoreCatalog.browse(storeBrowseItems, query: storeSearch, alphabetical: storeBrowseAlphabetical)
         storeResultIndex = min(storeResultIndex, max(0, storeResults.count - 1))
+        loadStoreBrowse()
+    }
+
+    /// A tile of the result grid came on screen.
+    func storeTileShown(_ index: Int) {
+        guard index > storeBrowseSeen else { return }
+        storeBrowseSeen = index
+        loadStoreBrowse()
+    }
+
+    /// Whether a "See all" page needs its next batch: the grid is within four rows
+    /// of its end, or a sort or filter needs every title.
+    private var storeBrowseNeedsMore: Bool {
+        guard let row = storeBrowse, storeBrowseNext < row.all.count else { return false }
+        if storeBrowseAlphabetical || !storeSearch.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+        return storeResults.count <= max(storeResultIndex, storeBrowseSeen) + storeColumns * 4
+    }
+
+    /// Loads the batches of a "See all" page (25 games, one catalog request each)
+    /// while it needs more. A failed batch drops only its own games.
+    func loadStoreBrowse() {
+        guard !demo, !storeBrowseLoading, storeBrowseNeedsMore, let row = storeBrowse else { return }
+        storeBrowseLoading = true
+        let included = row.items.first?.gamePass ?? false
+        let catalog = StoreCatalog(session: ImageStore.shared.session, market: market)
+        let fetch = storeBatchFetch ?? { ids, included in
+            try await catalog.items(ids.map { ($0, nil as String?) }, gamePass: included)
+        }
+        // ponytail: one batch at a time; A to Z on the full list fills in over a few seconds.
+        storeSearchTask = Task {
+            while storeBrowse?.id == row.id, storeBrowseNeedsMore, !Task.isCancelled {
+                let batch = Array(row.all[storeBrowseNext..<min(storeBrowseNext + 25, row.all.count)])
+                storeBrowseNext += batch.count
+                do {
+                    let items = try await fetch(batch, included)
+                    guard !Task.isCancelled, storeBrowse?.id == row.id else { return }
+                    storeBrowseItems += items
+                    for item in items { storeItems[item.id] = item }
+                } catch {
+                    guard !Task.isCancelled, storeBrowse?.id == row.id else { return }
+                    storeBrowseMissing += batch.count
+                }
+                storeResults = StoreCatalog.browse(storeBrowseItems, query: storeSearch, alphabetical: storeBrowseAlphabetical)
+            }
+            storeBrowseLoading = false
+        }
     }
 
     func tapStoreSearch() { storeFocus = .search }
