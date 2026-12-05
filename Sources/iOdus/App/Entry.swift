@@ -85,6 +85,7 @@ enum Snapshot {
         model.startDemo()
         switch screen {
         case "library": model.stack = [.home, .library]
+        case "homemove": model.homeIndex[0] = 3     // The large tile follows the selection.
         case "detail": model.stack = [.home, .detail(model.games[0].id)]
         case "savebackups", "saverestore":
             let game = model.games[1]

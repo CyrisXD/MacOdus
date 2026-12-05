@@ -54,30 +54,34 @@ struct HomeView: View {
     }
 
     private func recentRow(_ s: CGFloat, width: CGFloat) -> some View {
-        let big: CGFloat = 300 * s     // The first (most recent) tile is larger.
+        let big: CGFloat = 300 * s     // The selected tile is larger.
         let small: CGFloat = 196 * s
         let gap: CGFloat = 18 * s
         let focusedRow = model.homeRow == 0
+        // The large tile follows the selection. It stays on the last selected
+        // tile while the focus is on the shortcut row.
         let index = model.homeIndex[0]
-        // Shift the row so that the focused tile stays on screen.
+        // Shift the row so that the selected tile stays on screen. The tiles
+        // before it are all small.
         let visible = Int((width - Theme.sidePadding * 2 * s - big) / (small + gap))
         let shift = max(0, index - visible)
-        let offset = shift == 0 ? 0 : -(big + gap + CGFloat(shift - 1) * (small + gap))
+        let offset = -CGFloat(shift) * (small + gap)
 
         return HStack(alignment: .bottom, spacing: gap) {
             ForEach(Array(model.recent.enumerated()), id: \.element.id) { i, game in
                 GameTile(game: game, scale: s)
-                    .frame(width: i == 0 ? big : small, height: i == 0 ? big : small)
+                    .frame(width: i == index ? big : small, height: i == index ? big : small)
                     .focusFrame(focusedRow && index == i, scale: s)
                     .onTapGesture { model.tapHome(row: 0, index: i) }
             }
+            let allSize = index == model.recent.count ? big : small
             AllGamesTile(count: model.games.count, scale: s)
-                .frame(width: small, height: small)
+                .frame(width: allSize, height: allSize)
                 .focusFrame(focusedRow && index == model.recent.count, scale: s)
                 .onTapGesture { model.tapHome(row: 0, index: model.recent.count) }
         }
         .offset(x: offset)
-        .animation(.easeOut(duration: 0.18), value: shift)
+        .animation(.easeOut(duration: 0.18), value: index)
         .frame(height: big, alignment: .bottom)
     }
 
