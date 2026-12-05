@@ -5,8 +5,9 @@ final class GameRecipesTests: XCTestCase {
     func testTheRepositoryFileParses() throws {
         let recipes = try XCTUnwrap(GameRecipes.load(GameRecipes.bundledURL))
         XCTAssertGreaterThan(recipes.version, 0)
-        XCTAssertEqual(recipes.recipes["9NR1R1XWLCNB"]?.runtime, GameCompat.d3dmetal4Runtime, "Forza Horizon 6")
-        XCTAssertEqual(recipes.recipes["9NR1R1XWLCNB"]?.vcRuntime, true)
+        XCTAssertEqual(recipes.recipes["9N4PT8HGCDHQ"]?.runtime, GameCompat.d3dmetal4Runtime, "Gears of War: E-Day")
+        XCTAssertNotNil(recipes.recipes["9N4PT8HGCDHQ"]?.note)
+        XCTAssertEqual(recipes.recipes["9N4PT8HGCDHQ"]?.wineMono, true, "Its speech DLLs are mixed-mode .NET")
     }
 
     /// Downloads Wine Mono from WineHQ (40 MB) into a scratch runtime folder.
@@ -76,6 +77,6 @@ final class CompatibilityReportTests: XCTestCase {
 
     func testTheRecipeKeepsItsReason() throws {
         let recipes = try XCTUnwrap(GameRecipes.load(GameRecipes.bundledURL))
-        XCTAssertNotNil(recipes.recipes["9NR1R1XWLCNB"]?.why)
+        XCTAssertNotNil(recipes.recipes["9N4PT8HGCDHQ"]?.why)
     }
 }

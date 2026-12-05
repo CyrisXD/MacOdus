@@ -675,6 +675,22 @@ enum GameConfig {
         return name
     }
 
+    /// The game executable behind Easy Anti-Cheat's start_protected_game.exe,
+    /// from EasyAntiCheat/Settings.json. EAC cannot load its module on macOS
+    /// (error 206), so iOdus starts this executable with EOS's null anti-cheat
+    /// client: the game itself then turns its online modes off. Nil for other games.
+    static func easyAntiCheatTarget(in gameFolder: URL, exe: String) -> String? {
+        guard exe.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last?.lowercased() == "start_protected_game.exe",
+              let data = try? Data(contentsOf: gameFolder.appendingPathComponent("EasyAntiCheat/Settings.json")),
+              let settings = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let target = settings["executable"] as? String, isSafeRelativePath(target)
+        else { return nil }
+        return target
+    }
+
+    /// EOS starts its null anti-cheat client with this variable.
+    static let nullAntiCheat = ["EOS_USE_ANTICHEATCLIENTNULL": "1"]
+
     /// A relative path without "..", so that a config cannot point outside the game.
     static func isSafeRelativePath(_ name: String) -> Bool {
         let parts = name.split(whereSeparator: { $0 == "\\" || $0 == "/" })
