@@ -108,8 +108,9 @@ You can also click every tile and button with the mouse.
 
 ## Known limits
 
-- **Forza Horizon 6** starts with the D3DMetal 4 beta runtime (macOS 26 or
-  later), but does not play well yet. A fix is in progress.
+- **Forza Horizon 6** plays at 60 fps on an M5 Max with the D3DMetal 4 beta
+  runtime (macOS 26 or later), but it still has a slight hitch. A fix is in
+  progress.
 - **Anti-cheat and online play:** anti-cheat services do not run on a Mac, so
   online modes that need them are not available. For games that ship with Easy
   Anti-Cheat and have an offline mode, MacOdus starts the game without it, so you
