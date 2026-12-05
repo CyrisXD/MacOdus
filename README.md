@@ -5,9 +5,7 @@ your Xbox PC games (owned and PC Game Pass) and plays them with Wine and Apple's
 D3DMetal. It looks and feels like a console dashboard, so you can drive it with a
 game controller from the couch.
 
-[![MacOdus opening, its launch screen, and the home screen with recent games](docs/media/macodus-launch.gif)](docs/media/macodus-launch.mp4)
-
-<sub>Click the preview for the full video with sound.</sub>
+![MacOdus opening, its launch screen, and the home screen with recent games](docs/media/macodus-launch.gif)
 
 > **Unofficial project.** MacOdus is not affiliated with, endorsed by, or
 > sponsored by Microsoft, Xbox, Apple, CodeWeavers, Xodus, Xodus Nexus, or
