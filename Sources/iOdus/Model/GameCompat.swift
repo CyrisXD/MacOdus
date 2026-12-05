@@ -1,63 +1,113 @@
 import Foundation
 
-/// Environment variables that single games need to start, by product ID.
-/// Each entry says why. iOdus adds them at the game start, for all runtimes.
+/// The game recipes: what single games need to start, by product ID. The list is
+/// compat/games.json in the repository. The app has a copy (Resources), and at
+/// each start it fetches the newest one, so a new recipe needs no app release.
+/// A recipe is data only: a runtime ID, environment variables (not the ones that
+/// load code or point Wine elsewhere), the VC++ runtime, Wine Mono, and a note for the game page.
+struct GameRecipes: Equatable {
+    struct Recipe: Equatable {
+        var runtime: String?
+        var environment: [String: String] = [:]
+        var vcRuntime = false
+        var wineMono = false
+        var note: String?
+        /// Why the game needs the recipe: the text of the file, for the Compatibility page.
+        var why: String?
+    }
+
+    /// The highest file schema this app reads. A file with a higher one is ignored.
+    static let schema = 1
+
+    var version = 0
+    var recipes: [String: Recipe] = [:]
+
+    /// Variables a recipe cannot set: they load code into Wine or the app, or
+    /// they point Wine, the backend, or the save proxy at other files.
+    static func allowed(_ key: String) -> Bool {
+        let blockedPrefixes = ["DYLD_", "LD_", "IODUS_DYLD_"]
+        let blocked: Set<String> = ["PATH", "HOME", "WINEPREFIX", "WINELOADER", "WINESERVER", "WINEDLLPATH",
+                                    "WINEDLLPATH_PREPEND", "IODUS_REAL_WINE", "IODUS_PLAYFAB_PROXY",
+                                    "XODUS_SOCKET", "XODUS_BRIDGE_PORT", "XODUS_BRIDGE_KEY"]
+        let upper = key.uppercased()
+        return !blocked.contains(upper) && !blockedPrefixes.contains { upper.hasPrefix($0) }
+    }
+
+    /// Nil for a file this app cannot use (bad JSON or a newer schema).
+    static func parse(_ data: Data) -> GameRecipes? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let schema = root["schema"] as? Int, schema <= Self.schema,
+              let games = root["games"] as? [[String: Any]] else { return nil }
+        var result = GameRecipes(version: root["version"] as? Int ?? 0)
+        for game in games {
+            let environment = (game["environment"] as? [String: String] ?? [:]).filter { allowed($0.key) }
+            let recipe = Recipe(runtime: game["runtime"] as? String, environment: environment,
+                                vcRuntime: game["vcRuntime"] as? Bool ?? false,
+                                wineMono: game["wineMono"] as? Bool ?? false, note: game["note"] as? String,
+                                why: game["why"] as? String)
+            for id in game["ids"] as? [String] ?? [] { result.recipes[id.uppercased()] = recipe }
+        }
+        return result
+    }
+
+    static func load(_ url: URL?) -> GameRecipes? {
+        url.flatMap { try? Data(contentsOf: $0) }.flatMap(parse)
+    }
+
+    // MARK: - Sources
+
+    /// The copy in the app. A `swift build` binary has none: it reads the repository file.
+    static var bundledURL: URL? {
+        if let url = Bundle.main.url(forResource: "compat-games", withExtension: "json") { return url }
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../compat/games.json").standardizedFileURL
+        return FileManager.default.fileExists(atPath: repo.path) ? repo : nil
+    }
+
+    /// The last fetched file.
+    static var cachedURL: URL { GameRuntime.support.appendingPathComponent("compat-games.json") }
+
+    static func remoteURL(_ repository: String = UpdateCheck.repository) -> URL? {
+        URL(string: "https://raw.githubusercontent.com/\(repository)/HEAD/compat/games.json")
+    }
+
+    /// The newer of the app's copy and the last fetched file.
+    static func newest(_ files: [GameRecipes?]) -> GameRecipes {
+        files.compactMap { $0 }.max { $0.version < $1.version } ?? GameRecipes()
+    }
+
+    nonisolated(unsafe) static var current = newest([load(bundledURL), load(cachedURL)])
+
+    /// Fetches the repository file. A newer version replaces the recipes and is kept
+    /// for the next start. Without internet, the recipes stay as they are.
+    static func refresh() async {
+        guard let url = remoteURL(),
+              let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let fetched = parse(data), fetched.version > current.version else { return }
+        try? FileManager.default.createDirectory(at: GameRuntime.support, withIntermediateDirectories: true)
+        try? data.write(to: cachedURL, options: .atomic)
+        await MainActor.run { current = fetched }
+    }
+}
+
+/// What iOdus asks of the recipes at a game start.
 enum GameCompat {
-    static let environment: [String: [String: String]] = [
-        // DIRT 5 stops with "The chosen D3D device doesn't support depth bounds
-        // testing". D3DMetal has depth bounds support, but turns it on only for
-        // God of War Ragnarök. With the executable name of that game, D3DMetal
-        // reports the feature (tested: D3D12_FEATURE_D3D12_OPTIONS2).
-        "9PJGM0T0827V": ["D3DM_EXE_OVERRIDE": "GoWR.exe"],
-        // Forza Horizon 6: the game package (9NR1R1XWLCNB, the ID of an install),
-        // and the Standard and Premium Edition bundles. D3DMetal reports an
-        // AMD GPU, and the game then takes an AMD-only path and crashes. With an
-        // Intel GPU it starts (found by Highball). The game also needs D3DMetal 4
-        // (the crossover-26.3-d3dm4 runtime): with D3DMetal 3 it stops with FH205.
-        // Grim Fandango Remastered asks for an OpenGL 3.3 core context without
-        // the forward-compatible flag. macOS has only forward-compatible core
-        // contexts, so the Mac driver refuses it; CrossOver's switch adds the
-        // flag (issue #4; the Wine 11 runtime also needs winemac-wgl-no-error.patch).
-        "9PC288TN7R8K": ["CX_FWD_COMPAT_GL_CTX": "1"],
-        "9NR1R1XWLCNB": forzaHorizon6,
-        "9N431PX143P8": forzaHorizon6,
-        "9N4XW3N02MNJ": forzaHorizon6,
-    ]
-
-    private static let forzaHorizon6 = [
-        // The game's PlayFab save library stops with E:0-17-4 without the save
-        // proxy from Xodus Nexus (iodus-wine-launch puts it in front).
-        "IODUS_PLAYFAB_ADAPTER": "1",
-        "D3DM_VENDOR_ID": "0x8086",
-        "D3DM_DEVICE_ID": "0x56a1",
-        "D3DM_DEVICE_DESCRIPTION": "Intel(R) Arc(TM) A750 Graphics",
-    ]
-
-    /// Games that run only with one runtime. Such a game uses that runtime when it
-    /// is installed and the player did not choose a runtime for the game.
-    static let requiredRuntime: [String: String] = [
-        // Forza Horizon 6 needs DirectX 12 enhanced barriers: D3DMetal 4 only.
-        "9NR1R1XWLCNB": d3dmetal4Runtime,
-        "9N431PX143P8": d3dmetal4Runtime,
-        "9N4XW3N02MNJ": d3dmetal4Runtime,
-        // Minecraft Legends: D3D12 GDK title requires D3DMetal 4 runtime.
-        "9N98Z825TNFW": d3dmetal4Runtime,
-        "9MV69L4JSD31": d3dmetal4Runtime,
-    ]
-
     static let d3dmetal4Runtime = RuntimeDownload.crossoverD3DMetal4.id
 
-    /// Games that need Microsoft's VC++ runtime: Wine's concrt140 has no
-    /// _Concurrent_queue_iterator_base_v4, and Forza Horizon 6 stops at its first use.
-    static let vcRuntime: Set<String> = ["9NR1R1XWLCNB", "9N431PX143P8", "9N4XW3N02MNJ"]
-
-    static func needsVCRuntime(_ productId: String) -> Bool { vcRuntime.contains(productId.uppercased()) }
-
-    static func requiredRuntime(for productId: String) -> String? {
-        requiredRuntime[productId.uppercased()]
+    static func recipe(_ productId: String) -> GameRecipes.Recipe? {
+        GameRecipes.current.recipes[productId.uppercased()]
     }
 
-    static func environment(for productId: String) -> [String: String] {
-        environment[productId.uppercased()] ?? [:]
-    }
+    static func needsVCRuntime(_ productId: String) -> Bool { recipe(productId)?.vcRuntime ?? false }
+
+    static func needsWineMono(_ productId: String) -> Bool { recipe(productId)?.wineMono ?? false }
+
+    /// A game that runs only with one runtime uses it when it is installed and the
+    /// player did not choose a runtime for the game.
+    static func requiredRuntime(for productId: String) -> String? { recipe(productId)?.runtime }
+
+    static func environment(for productId: String) -> [String: String] { recipe(productId)?.environment ?? [:] }
+
+    static func note(for productId: String) -> String? { recipe(productId)?.note }
 }

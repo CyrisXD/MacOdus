@@ -288,6 +288,26 @@ struct GameRuntime: Sendable, Equatable {
     }
 
     /// The environment for Wine and for `xodus-cli run`.
+    /// Some GDK games ship their own xgameruntime.dll beside the executable.
+    /// Wine loads that copy first, and it fails ("Game Runtime is not
+    /// installed", Gears of War: E-Day). This makes Wine load the runtime's
+    /// copy as a builtin from a WINEDLLPATH folder instead.
+    func useOwnXGameRuntime(gameFolder: URL, exe: String, in env: inout [String: String]) throws {
+        let fm = FileManager.default
+        let exeFolder = exe.split(whereSeparator: { $0 == "\\" || $0 == "/" }).dropLast()
+            .reduce(gameFolder) { $0.appendingPathComponent(String($1)) }
+        let ours = componentFolder.appendingPathComponent("xgameruntime.dll")
+        guard fm.fileExists(atPath: exeFolder.appendingPathComponent("xgameruntime.dll").path),
+              fm.fileExists(atPath: ours.path) else { return }
+        let path = prefix.deletingLastPathComponent().appendingPathComponent("BuiltinOverrides")
+        let target = path.appendingPathComponent("x86_64-windows/xgameruntime.dll")
+        try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? fm.removeItem(at: target)
+        try fm.copyItem(at: ours, to: target)
+        env["WINEDLLPATH"] = [path.path, env["WINEDLLPATH"]].compactMap { $0 }.joined(separator: ":")
+        env["WINEDLLOVERRIDES"] = [env["WINEDLLOVERRIDES"], "xgameruntime=b"].compactMap { $0 }.joined(separator: ";")
+    }
+
     func environment(extra: [String: String] = [:], removing: [String] = []) -> [String: String] {
         var env = ProcessInfo.processInfo.environment
         env["WINEPREFIX"] = prefix.path

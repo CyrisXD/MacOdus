@@ -17,6 +17,7 @@ enum Screen: Hashable {
     case saveBackups(Game.ID)
     case runtimes(Game.ID?)         // nil: the default runtime (Settings)
     case gameSettings(Game.ID)      // The runtime, Retina mode, and overlay of one game
+    case compatibility(Game.ID)     // The recipe of one game, in words
 }
 
 enum Direction {
@@ -219,6 +220,8 @@ final class AppModel: ObservableObject {
     @Published var settingsFocus: SettingsFocus = .categories
     @Published var settingsIndex = 0          // The row in the current category
     @Published var gameSettingsIndex = 0
+    /// The focused section of the Compatibility page; the last row opens the recipe file.
+    @Published var compatibilityIndex = 0
     let updateChecker = UpdateChecker()
     @Published var appUpdate: AppUpdateState = .idle
     var updateTimer: Timer?
@@ -495,6 +498,7 @@ final class AppModel: ObservableObject {
         }
         self.cli = cli
         Task { await loadCloudGames() }
+        Task { await GameRecipes.refresh() }
         downloads.cli = cli
         launcher.cli = cli
         if setup == nil { checkSetupAtStart() }
@@ -1024,6 +1028,14 @@ final class AppModel: ObservableObject {
         case .saveBackups: moveBackups(direction)
         case .runtimes: moveRuntimes(direction)
         case .gameSettings: moveGameSettings(direction)
+        case .compatibility(let id):
+            guard let game = game(id) else { return }
+            let last = compatibilityReport(for: game).sections.count
+            switch direction {
+            case .up: compatibilityIndex = max(0, compatibilityIndex - 1)
+            case .down: compatibilityIndex = min(last, compatibilityIndex + 1)
+            default: break
+            }
         }
     }
 
@@ -1151,6 +1163,10 @@ final class AppModel: ObservableObject {
         case .gameSettings(let id):
             guard let game = game(id) else { return }
             chooseGameSetting(GameSettingsRow.allCases[gameSettingsIndex], game: game)
+        case .compatibility(let id):
+            guard let game = game(id), compatibilityIndex == compatibilityReport(for: game).sections.count,
+                  let url = recipeSourceURL else { return }
+            NSWorkspace.shared.open(url)
         }
     }
 
@@ -1372,6 +1388,9 @@ final class AppModel: ObservableObject {
         case .gameSettings:
             gameSettingsIndex = 0
             stack.append(.gameSettings(game.id))
+        case .compatibility:
+            compatibilityIndex = 0
+            stack.append(.compatibility(game.id))
         case .uninstall:
             requestUninstall(game)
         }
@@ -1428,6 +1447,7 @@ final class AppModel: ObservableObject {
         if game.installState != .installed { actions.append(.manage) }
         actions.append(.achievements)
         if game.installState == .installed { actions.append(.gameSettings) }
+        if GameCompat.recipe(game.id) != nil { actions.append(.compatibility) }
         if hasSaveBackups(game) { actions.append(.saves) }
         return actions
     }
@@ -1648,6 +1668,7 @@ final class AppModel: ObservableObject {
 enum DetailAction: Int, CaseIterable {
     case primary, manage, achievements, stream
     case gameSettings   // Only for an installed game
+    case compatibility  // Only for a game with a recipe
     case uninstall      // Only for an installed game
     case saves          // Only when the title has save backups; always the last button
 
@@ -1667,6 +1688,7 @@ enum DetailAction: Int, CaseIterable {
         case .achievements: return "Achievements"
         case .stream: return "Stream"
         case .gameSettings: return "Game settings"
+        case .compatibility: return "Compatibility"
         case .uninstall: return "Uninstall"
         case .saves: return "Save backups"
         }
@@ -1688,6 +1710,7 @@ enum DetailAction: Int, CaseIterable {
         case .achievements: return "trophy.fill"
         case .stream: return "cloud.fill"
         case .gameSettings: return "slider.horizontal.3"
+        case .compatibility: return "wrench.and.screwdriver"
         case .uninstall: return "trash"
         case .saves: return "clock.arrow.circlepath"
         }

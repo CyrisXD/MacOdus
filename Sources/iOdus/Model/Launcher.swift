@@ -116,6 +116,11 @@ final class GameLauncher {
                 state = .preparing(id: id, step: "Installing the Visual C++ runtime")
                 try? await runtime.installVCRuntime()
             }
+            // Wine Mono for a game with mixed-mode .NET DLLs. A failure does not stop the game.
+            if GameCompat.needsWineMono(id), !WineMono.isInstalled(in: runtime.root) {
+                state = .preparing(id: id, step: "Installing Wine Mono")
+                try? await runtime.installWineMono()
+            }
             // A new build of the runtime: update the prefix without the Wine Mono dialog.
             if runtime.needsWineUpdate() {
                 state = .preparing(id: id, step: "Updating the game runtime")
@@ -293,6 +298,7 @@ final class GameLauncher {
         }
         extra.merge(overlayMode.gameEnvironment) { _, new in new }
         var environment = runtime.environment(extra: extra)
+        try runtime.useOwnXGameRuntime(gameFolder: folder, exe: exe, in: &environment)
         // macOS removes DYLD_* variables when it starts /bin/sh (a protected
         // program), so iodus-wine-launch gets these copies and restores them for Wine.
         if useLauncher {
