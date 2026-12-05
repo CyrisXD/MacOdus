@@ -623,8 +623,6 @@ extension GameRuntime {
         return (try? await importRegistry(file)) != nil
     }
 
-    /// Imports the text of a .reg file into the prefix with one Wine start. The file is
-    /// UTF-16 with a byte order mark, as regedit writes it, so any key name works.
     /// NVIDIA DLSS done by Apple's MetalFX, as CrossOver's DLSS switch does it. A D3DMetal
     /// runtime has the NGX bridge as nvngx-on-metalfx.dll; games and their NGX loader look
     /// for nvngx.dll (in the runtime and in system32, in place of Wine's placeholder),
@@ -632,7 +630,10 @@ extension GameRuntime {
     /// NGXCore FullPath key. With these and D3DM_ENABLE_METALFX=1, D3DMetal reports an
     /// NVIDIA GPU and games list DLSS. Games that use NVIDIA Streamline (Forza Horizon 6)
     /// load NGX's core as _nvngx.dll from that folder, so the bridge is there under both
-    /// names (it is signed by Apple, and NGX checks that). Returns false for a runtime without the bridge.
+    /// names (it is signed by Apple, and NGX checks that). The runtime files are the same
+    /// as the D3DMetal 3 install makes (nvngx.dll as the bridge), so they stay; the prefix
+    /// parts are shared by every game of the runtime, so `disableDLSS` removes them at the
+    /// start of a game without DLSS. Returns false for a runtime without the bridge.
     func enableDLSS() async throws -> Bool {
         let fm = FileManager.default
         let windows = root.appendingPathComponent("lib/wine/x86_64-windows")
@@ -661,6 +662,23 @@ extension GameRuntime {
         return true
     }
 
+    /// Removes the prefix parts of DLSS (the bridge in system32 and the NGXCore key), for a
+    /// game that starts without DLSS. A file that is not the bridge (Wine's placeholder) stays.
+    func disableDLSS() async throws {
+        let bridge = root.appendingPathComponent("lib/wine/x86_64-windows/nvngx-on-metalfx.dll")
+        guard let shim = try? Data(contentsOf: bridge) else { return }
+        let system32 = prefix.appendingPathComponent("drive_c/windows/system32")
+        for name in ["nvngx.dll", "_nvngx.dll"] {
+            let target = system32.appendingPathComponent(name)
+            if (try? Data(contentsOf: target)) == shim { try FileManager.default.removeItem(at: target) }
+        }
+        let registry = (try? String(contentsOf: prefix.appendingPathComponent("system.reg"), encoding: .utf8)) ?? ""
+        if Self.hasNGXCorePath(registry) {
+            try await importRegistry("Windows Registry Editor Version 5.00\r\n\r\n"
+                + "[-HKEY_LOCAL_MACHINE\\SOFTWARE\\NVIDIA Corporation\\Global\\NGXCore]\r\n")
+        }
+    }
+
     /// True when system.reg has the FullPath value of the NGXCore key.
     static func hasNGXCorePath(_ registry: String) -> Bool {
         guard let header = registry.range(of: "[Software\\\\NVIDIA Corporation\\\\Global\\\\NGXCore]",
@@ -670,6 +688,8 @@ extension GameRuntime {
         return section.localizedCaseInsensitiveContains("\"FullPath\"=")
     }
 
+    /// Imports the text of a .reg file into the prefix with one Wine start. The file is
+    /// UTF-16 with a byte order mark, as regedit writes it, so any key name works.
     func importRegistry(_ text: String) async throws {
         let name = ".iodus-import-\(UUID().uuidString).reg"
         let file = prefix.appendingPathComponent("drive_c", isDirectory: true).appendingPathComponent(name)

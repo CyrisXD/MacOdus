@@ -140,9 +140,12 @@ final class GameLauncher {
             // If the copy fails, the game starts with the layer that the runtime has.
             _ = try? runtime.updateD3D12Layer()
             // DLSS through MetalFX, where the player or the game's recipe turns it on.
+            // Otherwise the shared prefix parts of an earlier DLSS game are removed.
             var dlss = false
             if GameOptions.wantsDLSS(options.dlss, recipe: GameCompat.environment(for: id)["D3DM_ENABLE_METALFX"]) {
                 dlss = (try? await runtime.enableDLSS()) == true
+            } else {
+                try? await runtime.disableDLSS()
             }
             // The game's Retina choice. A change restarts the Wine processes of the prefix.
             try await runtime.applyRetinaMode(options.retina)
