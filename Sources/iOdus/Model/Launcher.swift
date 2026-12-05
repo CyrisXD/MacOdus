@@ -308,6 +308,12 @@ final class GameLauncher {
         extra.merge(gameEnvironment) { _, new in new }
         // NVIDIA DLSS done by MetalFX (enableDLSS). The player's choice wins over the recipe's.
         extra["D3DM_ENABLE_METALFX"] = dlss ? "1" : nil
+        // DLSS needs the NVIDIA GPU that D3DMetal then reports, so a recipe's other GPU
+        // (Forza Horizon 6: Intel, against its AMD-only path) gives way. Highball runs FH6 as NVIDIA.
+        if dlss {
+            for key in ["D3DM_VENDOR_ID", "D3DM_DEVICE_ID", "D3DM_DEVICE_DESCRIPTION", "D3DM_DEVICE_REVISION",
+                        "D3DM_DEVICE_SUBSYS"] { extra[key] = nil }
+        }
         extra.merge(Self.offlineEnvironment(accountKey: accountKey, offline: offline)) { _, new in new }
         if useLauncher {
             extra["IODUS_REAL_WINE"] = runtime.wine64.path
