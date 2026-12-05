@@ -245,4 +245,35 @@ final class GameCloseTests: XCTestCase {
         try Data(#"{"executable": "..\\evil.exe"}"#.utf8).write(to: eac.appendingPathComponent("Settings.json"))
         XCTAssertNil(GameConfig.easyAntiCheatTarget(in: folder, exe: "start_protected_game.exe"))
     }
+
+    func testTheNGXCoreKeyNeedsItsFullPath() {
+        let empty = "[Software\\\\Nvidia Corporation\\\\Global\\\\NGXCore] 1796292174\n#time=1\n\n[Software\\\\Policies] 1\n\"FullPath\"=\"x\"\n"
+        XCTAssertFalse(GameRuntime.hasNGXCorePath(empty), "A FullPath of the next key does not count")
+        let set = "[Software\\\\NVIDIA Corporation\\\\Global\\\\NGXCore] 1\n\"FullPath\"=\"C:\\\\Windows\\\\System32\"\n"
+        XCTAssertTrue(GameRuntime.hasNGXCorePath(set))
+        XCTAssertFalse(GameRuntime.hasNGXCorePath(""))
+    }
+
+    /// A game without DLSS removes the bridge copies that an earlier DLSS game put in
+    /// system32; Wine's own placeholder stays.
+    func testDisablingDLSSRemovesOnlyTheBridgeFromSystem32() async throws {
+        let fm = FileManager.default
+        let work = fm.temporaryDirectory.appendingPathComponent("iodus-dlss-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: work) }
+        let windows = work.appendingPathComponent("runtime/lib/wine/x86_64-windows")
+        let system32 = work.appendingPathComponent("prefix/drive_c/windows/system32")
+        try fm.createDirectory(at: windows, withIntermediateDirectories: true)
+        try fm.createDirectory(at: system32, withIntermediateDirectories: true)
+        try Data("BRIDGE".utf8).write(to: windows.appendingPathComponent("nvngx-on-metalfx.dll"))
+        try Data("BRIDGE".utf8).write(to: system32.appendingPathComponent("_nvngx.dll"))
+        try Data("WINE".utf8).write(to: system32.appendingPathComponent("nvngx.dll"))
+        let manifest = RuntimeManifest(id: "test", name: "Test", wineVersion: "11.0", wine: "bin/wine",
+                                       wineserver: "bin/wineserver", libraries: nil, components: [], overrides: [:],
+                                       register: nil, propertySet: nil, environment: nil, release: 1, d3dmetal: nil, inputGate: nil)
+        let runtime = GameRuntime.from(manifest: manifest, root: work.appendingPathComponent("runtime"),
+                                       prefix: work.appendingPathComponent("prefix"), componentRoot: work, usesBundle: false)
+        try await runtime.disableDLSS()
+        XCTAssertFalse(fm.fileExists(atPath: system32.appendingPathComponent("_nvngx.dll").path))
+        XCTAssertEqual(try Data(contentsOf: system32.appendingPathComponent("nvngx.dll")), Data("WINE".utf8))
+    }
 }
