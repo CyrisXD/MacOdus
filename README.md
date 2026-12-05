@@ -113,7 +113,9 @@ You can also click every tile and button with the mouse.
   runtime (macOS 26 or later), but it still has a slight hitch. A fix is in
   progress.
 - **Anti-cheat and online play:** anti-cheat services do not run on a Mac, so
-  online modes that need them are not available. For games that ship with Easy
+  online modes that need them are not available. When a download starts,
+  MacOdus reads the package's file list, and if the game ships anti-cheat, it
+  pauses and asks whether to continue. For games that ship with Easy
   Anti-Cheat and have an offline mode, you can turn on **Play without Easy
   Anti-Cheat** in the game's settings (off by default, at your own risk) to play
   locally. It uses Epic Online Services' own null anti-cheat client.

@@ -20,6 +20,14 @@ final class ProgressRecordTests: XCTestCase {
         XCTAssertNil(ProgressRecord.parse(line(
             #"{"schema":1,"event":"progress","sequence":1,"phase":"downloading","paused":false,"canPause":true,"completedBytes":5,"totalBytes":2,"bytesPerSecond":0}"#)))
     }
+
+    func testARecordNamesTheAntiCheatOfThePackage() throws {
+        let record = try XCTUnwrap(ProgressRecord.parse(line(
+            #"{"schema":1,"event":"progress","sequence":1,"phase":"metadata","paused":false,"canPause":false,"completedBytes":0,"totalBytes":null,"bytesPerSecond":0,"antiCheat":["Easy Anti-Cheat"]}"#)))
+        XCTAssertEqual(record.antiCheat, ["Easy Anti-Cheat"])
+        XCTAssertNil(try XCTUnwrap(ProgressRecord.parse(line(
+            #"{"schema":1,"event":"progress","sequence":1,"phase":"metadata","paused":false,"canPause":false,"completedBytes":0,"bytesPerSecond":0}"#))).antiCheat)
+    }
 }
 
 @MainActor
@@ -106,6 +114,73 @@ final class DownloadManagerTests: XCTestCase {
         manager.enqueue(game: game, choice: choice)
         try await waitUntil(manager) { $0?.status == .failed }
         XCTAssertEqual(manager.task(game.id)?.error, "License check failed.")
+    }
+
+    /// A fake CLI whose package has Easy Anti-Cheat: it waits for pause, then for resume.
+    private func antiCheatCLI() throws -> XodusCLI {
+        let url = root.appendingPathComponent("eac-cli")
+        let p = { (seq: Int, phase: String, paused: Bool, extra: String) in
+            #"echo 'NEXUS_PROGRESS {"schema":1,"event":"progress","sequence":\#(seq),"phase":"\#(phase)","paused":\#(paused),"canPause":true,"completedBytes":0,"totalBytes":100,"bytesPerSecond":0\#(extra)}'"#
+        }
+        let eac = #","antiCheat":["Easy Anti-Cheat"]"#
+        let script = """
+        #!/bin/sh
+        trap 'exit 130' INT
+        mkdir -p "$3"
+        touch "$3/.xodus-streaming-tmp.msixvc"
+        \(p(1, "metadata", false, eac))
+        read command
+        case "$command" in *pause*) ;; *) exit 3 ;; esac
+        \(p(2, "downloading", true, eac))
+        read command
+        \(p(3, "downloading", false, eac))
+        \(p(4, "complete", false, eac))
+        """
+        try script.write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        return XodusCLI(url: url)
+    }
+
+    func testAPackageWithAntiCheatPausesAndAsksOnceThenContinues() async throws {
+        let manager = manager(try antiCheatCLI())
+        var asked: [[String]] = []
+        manager.onAntiCheat = { asked.append($0.antiCheat ?? []) }
+        manager.enqueue(game: game, choice: choice)
+        try await waitUntil(manager) { $0?.status == .paused }
+        XCTAssertEqual(asked, [["Easy Anti-Cheat"]], "Asked once, though every record names it")
+        manager.acceptAntiCheat(game.id)
+        try await waitUntil(manager) { $0?.status == .complete }
+        XCTAssertEqual(asked.count, 1)
+        XCTAssertEqual(manager.installState(for: game.id), .installed)
+    }
+
+    func testCancellingADownloadRemovesItAndItsFiles() async throws {
+        let manager = manager(try antiCheatCLI())
+        manager.enqueue(game: game, choice: choice)
+        try await waitUntil(manager) { $0?.status == .paused }
+        let folder = try XCTUnwrap(manager.task(game.id)).destination
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder))
+        manager.cancel(game.id)
+        try await waitUntil(manager) { $0 == nil }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder))
+        XCTAssertEqual(manager.installState(for: game.id), .notInstalled)
+    }
+
+    func testACancelledDownloadDeletesOnlyAFolderRightInsideTheInstallFolder() {
+        let games = root.appendingPathComponent("Games").path
+        XCTAssertNil(DownloadManager.discardProblem(path: games + "/DREDGE", installRoot: games))
+        XCTAssertNotNil(DownloadManager.discardProblem(path: games, installRoot: games))
+        XCTAssertNotNil(DownloadManager.discardProblem(path: games + "/DREDGE/Data", installRoot: games))
+        XCTAssertNotNil(DownloadManager.discardProblem(path: games + "/../Games", installRoot: games))
+        XCTAssertNotNil(DownloadManager.discardProblem(path: "/Users/x", installRoot: "/Users"))
+        XCTAssertNotNil(DownloadManager.discardProblem(path: "relative/DREDGE", installRoot: games))
+    }
+
+    func testOlderSavedDownloadsStillLoad() throws {
+        let json = #"{"id":"A","title":"T","contentId":"C","destination":"/x","status":"stopped","phase":"p","completed":0,"rate":0,"canPause":false}"#
+        let task = try JSONDecoder().decode(DownloadTask.self, from: Data(json.utf8))
+        XCTAssertNil(task.antiCheat)
+        XCTAssertNil(task.antiCheatAccepted)
     }
 
     func testStopKeepsTaskAndRestartAfterReload() async throws {

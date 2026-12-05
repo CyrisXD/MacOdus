@@ -66,6 +66,7 @@ struct InstallPrompt: Equatable {
         case uninstall(path: String, bytes: Int64?)     // 0 = Uninstall, 1 = Cancel
         case offlinePC(changes: String?)                // Not a game: 0 = Make offline PC, 1 = Cancel
         case signOut                                    // Not a game: 0 = Sign out, 1 = Cancel
+        case antiCheat([String])                        // A paused download: 0 = Continue, 1 = Cancel download
     }
 
     /// 0 = Install, 1 = Cancel; for a save conflict 0 = cloud, 1 = Mac, 2 = Cancel.
@@ -274,6 +275,7 @@ final class AppModel: ObservableObject {
             }
         }
         downloads.onFinished = { [weak self] task in self?.downloadFinished(task) }
+        downloads.onAntiCheat = { [weak self] task in self?.askAboutAntiCheat(task) }
         notifications = notificationStore.items
     }
 
@@ -994,6 +996,19 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// A download paused because the package ships anti-cheat: ask whether to go on.
+    /// B closes the dialog and leaves the download paused; A on it in Downloads continues.
+    private func askAboutAntiCheat(_ task: DownloadTask) {
+        let names = (task.antiCheat ?? []).joined(separator: " and ")
+        guard installPrompt == nil else {
+            showToast("\(task.title) is paused: it uses \(names). Open Downloads to continue.", seconds: 6)
+            return
+        }
+        var prompt = InstallPrompt(game: game(task.id) ?? Game(id: task.id, title: task.title, publisher: ""))
+        prompt.stage = .antiCheat(task.antiCheat ?? [])
+        installPrompt = prompt
+    }
+
     private func confirmPrompt() {
         guard let prompt = installPrompt else { return }
         switch prompt.stage {
@@ -1016,6 +1031,10 @@ final class AppModel: ObservableObject {
         case .signOut:
             installPrompt = nil
             if prompt.focus == 0 { confirmSignOut() }
+            return
+        case .antiCheat:
+            installPrompt = nil
+            if prompt.focus == 0 { downloads.acceptAntiCheat(prompt.game.id) } else { downloads.cancel(prompt.game.id) }
             return
         default: break
         }

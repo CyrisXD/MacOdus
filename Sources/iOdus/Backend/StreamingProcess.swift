@@ -97,6 +97,8 @@ struct ProgressRecord: Decodable {
     let bytesPerSecond: Int64
     let networkBytes: Int64?
     let reusedBytes: Int64?
+    /// The anti-cheat services that the package ships, from its file list (before game data downloads).
+    let antiCheat: [String]?
 
     static func parse(_ line: String) -> ProgressRecord? {
         guard line.hasPrefix(prefix), line.count <= 4096,

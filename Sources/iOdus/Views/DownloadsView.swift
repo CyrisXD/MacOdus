@@ -204,6 +204,20 @@ struct InstallPromptView: View {
                         .font(.system(size: 17 * s))
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                case .antiCheat(let names):
+                    Text("The download is paused. Anti-cheat services do not run on a Mac, so online play does not work, and the game may not start.")
+                        .font(.system(size: 20 * s))
+                        .foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if names.contains("Easy Anti-Cheat") {
+                        Text("If the game has an offline mode, MacOdus can start it without Easy Anti-Cheat: turn on Play without Easy Anti-Cheat in the game settings. Use it at your own risk.")
+                            .font(.system(size: 20 * s))
+                            .foregroundStyle(Theme.buttonY)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("Cancel download deletes the part that has downloaded.")
+                        .font(.system(size: 17 * s))
+                        .foregroundStyle(Theme.textSecondary)
                 case .signOut:
                     Text("MacOdus forgets your Xbox sign-in. Your installed games and saves stay on this Mac; sign in again to play them.")
                         .font(.system(size: 20 * s))
@@ -223,6 +237,9 @@ struct InstallPromptView: View {
                     } else if case .signOut = prompt.stage {
                         button("Sign out", index: 0, enabled: true, s)
                         button("Cancel", index: 1, enabled: true, s)
+                    } else if case .antiCheat = prompt.stage {
+                        button("Continue", index: 0, enabled: true, s)
+                        button("Cancel download", index: 1, enabled: true, s)
                     } else if case .offlinePC = prompt.stage {
                         button("Make offline PC", index: 0, enabled: true, s)
                         button("Cancel", index: 1, enabled: true, s)
@@ -255,6 +272,7 @@ struct InstallPromptView: View {
         case .uninstall: return "Uninstall \(prompt.game.title)?"
         case .offlinePC: return "Make this Mac the offline PC?"
         case .signOut: return "Sign out of Xbox?"
+        case .antiCheat(let names): return "\(prompt.game.title) uses \(names.joined(separator: " and "))"
         default: break
         }
         return "Install \(prompt.game.title)?"

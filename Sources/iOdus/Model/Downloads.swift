@@ -17,6 +17,9 @@ struct DownloadTask: Identifiable, Codable, Equatable {
     var total: Int64?
     var rate: Int64 = 0
     var canPause = false
+    /// The anti-cheat services of the package, and whether the player chose to download it anyway.
+    var antiCheat: [String]?
+    var antiCheatAccepted: Bool?
 
     var fraction: Double? {
         guard let total, total > 0 else { return nil }
@@ -43,6 +46,8 @@ final class DownloadManager {
     var onChange: (() -> Void)?
     /// Called when a download is complete or failed (not when it stops).
     var onFinished: ((DownloadTask) -> Void)?
+    /// Called when a package ships anti-cheat: the download is paused until the player chooses.
+    var onAntiCheat: ((DownloadTask) -> Void)?
 
     var cli: XodusCLI?
     var market = "US"
@@ -53,6 +58,9 @@ final class DownloadManager {
     private var lastSequence: Int64 = -1
     private var terminalPhase: String?
     private var stopping = Set<String>()
+    /// Downloads whose files are deleted when their process ends (Cancel download).
+    private var discarding = Set<String>()
+    private var askedAntiCheat = Set<String>()
 
     nonisolated static let installRootKey = "installRoot"
 
@@ -133,6 +141,8 @@ final class DownloadManager {
             tasks[index].phase = "Pausing…"
             changed()
         case .paused:
+            // Resuming a download that stopped for its anti-cheat is the player's choice to continue.
+            if tasks[index].antiCheat != nil { tasks[index].antiCheatAccepted = true }
             if runningID == id {
                 process?.send(#"{"schema":1,"command":"resume"}"#)
                 tasks[index].phase = "Resuming…"
@@ -166,6 +176,46 @@ final class DownloadManager {
             tasks.remove(at: index)
             changed()
         }
+    }
+
+    /// Continue a download that paused for its anti-cheat.
+    func acceptAntiCheat(_ id: String) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        tasks[index].antiCheatAccepted = true
+        if tasks[index].status == .paused { toggle(id) } else if runningID == id {
+            process?.send(#"{"schema":1,"command":"resume"}"#)
+        }
+        changed()
+    }
+
+    /// Cancel a download: stop it, remove it from the list, and delete its files,
+    /// unless the game is already installed (an update keeps the installed game).
+    func cancel(_ id: String) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        if runningID == id {
+            discarding.insert(id)
+            tasks[index].phase = "Cancelling…"
+            process?.interrupt()
+            changed()
+            return
+        }
+        let task = tasks.remove(at: index)
+        if installs[id] == nil, Self.discardProblem(path: task.destination, installRoot: installRoot.path) == nil {
+            try? FileManager.default.removeItem(atPath: task.destination)
+        }
+        changed()
+    }
+
+    /// Why the folder of a cancelled download must not be deleted, or nil: it must
+    /// be a folder right inside the install folder.
+    nonisolated static func discardProblem(path: String, installRoot: String) -> String? {
+        let folder = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
+        let root = URL(fileURLWithPath: installRoot).standardizedFileURL.resolvingSymlinksInPath()
+        guard path.hasPrefix("/"), root.pathComponents.count > 2,
+              folder.deletingLastPathComponent().path == root.path, folder.lastPathComponent != ".." else {
+            return "MacOdus does not delete \(folder.path)."
+        }
+        return nil
     }
 
     /// Applies the limit from Settings to the running download at once.
@@ -231,6 +281,7 @@ final class DownloadManager {
         let process = StreamingProcess(url: cli.url, arguments: args)
         lastSequence = -1
         terminalPhase = nil
+        askedAntiCheat.remove(task.id)
         tasks[index].status = .running
         tasks[index].phase = "Starting…"
         runningID = task.id
@@ -266,6 +317,15 @@ final class DownloadManager {
         lastSequence = record.sequence
         if record.phase == "complete" || record.phase == "failed" { terminalPhase = record.phase }
         var task = tasks[index]
+        if let names = record.antiCheat, !names.isEmpty {
+            task.antiCheat = names
+            // Pause before game data downloads, and ask once in each run.
+            if task.antiCheatAccepted != true, askedAntiCheat.insert(id).inserted {
+                process?.send(#"{"schema":1,"command":"pause"}"#)
+                tasks[index] = task
+                onAntiCheat?(task)
+            }
+        }
         task.completed = record.completedBytes
         task.total = record.totalBytes ?? task.total
         task.rate = record.paused ? 0 : record.bytesPerSecond
@@ -282,6 +342,16 @@ final class DownloadManager {
         process = nil
         runningID = nil
         let stopped = stopping.remove(id) != nil
+        if discarding.remove(id) != nil {
+            if let task = tasks.first(where: { $0.id == id }), installs[id] == nil,
+               Self.discardProblem(path: task.destination, installRoot: installRoot.path) == nil {
+                try? FileManager.default.removeItem(atPath: task.destination)
+            }
+            tasks.removeAll { $0.id == id }
+            changed()
+            startNext()
+            return
+        }
         if let index = tasks.firstIndex(where: { $0.id == id }) {
             var task = tasks[index]
             task.rate = 0
