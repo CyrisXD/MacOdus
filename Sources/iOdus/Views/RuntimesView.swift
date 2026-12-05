@@ -148,18 +148,18 @@ struct RuntimeRowView: View {
     private var title: String {
         switch row {
         case .useDefault: return "Use the default"
-        case .installed(let runtime): return runtime.name
-        case .available(let d): return d.name
+        case .installed(let runtime): return runtime.displayName
+        case .available(let d): return d.displayName
         }
     }
 
     private var detail: String {
         switch row {
         case .useDefault:
-            return "Now: \(defaultRuntime.name) · Wine \(defaultRuntime.wineVersion)"
+            return "Now: \(defaultRuntime.displayName)"
         case .installed(let runtime):
             if let problem = runtime.problem { return problem }
-            return "Wine \(runtime.wineVersion) · " + (runtime.isPrepared ? "Prefix ready" : "The prefix is prepared at the first game start")
+            return (runtime.isPrepared ? "Prefix ready" : "The prefix is prepared at the first game start")
         case .available(let d):
             if let state = download, state.id == d.id {
                 if state.installing { return "Checking and installing…" }
