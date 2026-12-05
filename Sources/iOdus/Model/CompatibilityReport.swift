@@ -94,7 +94,7 @@ extension AppModel {
                     }
                 lines.append(.init(symbol: "cpu", title: "Runs on \(name)", detail: detail, value: value))
             }
-            if recipe.vcRuntime {
+            if recipe.vcRuntime, runtime.installsVCRuntime {
                 lines.append(.init(symbol: "shippingbox", title: "Installs Microsoft's Visual C++ runtime",
                                    detail: "Wine's own copies of some of its DLLs are not complete.",
                                    value: VCRuntime.isInstalled(prefix: runtime.prefix) ? "Installed" : "At the next start"))

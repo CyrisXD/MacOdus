@@ -3,8 +3,8 @@ import Foundation
 /// The game recipes: what single games need to start, by product ID. The list is
 /// compat/games.json in the repository. The app has a copy (Resources), and at
 /// each start it fetches the newest one, so a new recipe needs no app release.
-/// A recipe is data only: a runtime ID, environment variables (not the ones that
-/// load code or point Wine elsewhere), the VC++ runtime, Wine Mono, and a note for the game page.
+/// A recipe is data only: a runtime ID, environment variables (only the names in
+/// `allowed`), the VC++ runtime, Wine Mono, and a note for the game page.
 struct GameRecipes: Equatable {
     struct Recipe: Equatable {
         var runtime: String?
@@ -22,15 +22,29 @@ struct GameRecipes: Equatable {
     var version = 0
     var recipes: [String: Recipe] = [:]
 
-    /// Variables a recipe cannot set: they load code into Wine or the app, or
-    /// they point Wine, the backend, or the save proxy at other files.
+    /// The variables a recipe can set: D3DMetal's settings (D3DM_*), the OpenGL
+    /// forward-compatible context of CrossOver, and the PlayFab save adapter. The
+    /// file comes from the network, so every other name is dropped: other variables
+    /// can load code, point Wine or the backend at other files, or force a save upload.
     static func allowed(_ key: String) -> Bool {
-        let blockedPrefixes = ["DYLD_", "LD_", "IODUS_DYLD_"]
-        let blocked: Set<String> = ["PATH", "HOME", "WINEPREFIX", "WINELOADER", "WINESERVER", "WINEDLLPATH",
-                                    "WINEDLLPATH_PREPEND", "IODUS_REAL_WINE", "IODUS_PLAYFAB_PROXY",
-                                    "XODUS_SOCKET", "XODUS_BRIDGE_PORT", "XODUS_BRIDGE_KEY"]
-        let upper = key.uppercased()
-        return !blocked.contains(upper) && !blockedPrefixes.contains { upper.hasPrefix($0) }
+        let names: Set<String> = ["CX_FWD_COMPAT_GL_CTX", "IODUS_PLAYFAB_ADAPTER"]
+        let prefixes = ["D3DM_"]
+        return names.contains(key) || prefixes.contains { key.hasPrefix($0) && key.count > $0.count }
+    }
+
+    /// The environment of a recipe. A number or a true/false value becomes its
+    /// text ("D3DM_MAX_FPS": 60 is "60"); a value of another type drops only its variable.
+    static func environment(_ value: Any?) -> [String: String] {
+        var result: [String: String] = [:]
+        for (key, value) in value as? [String: Any] ?? [:] where allowed(key) {
+            switch value {
+            case let text as String: result[key] = text
+            case let number as NSNumber where CFGetTypeID(number) == CFBooleanGetTypeID(): result[key] = number.boolValue ? "1" : "0"
+            case let number as NSNumber: result[key] = number.stringValue
+            default: continue
+            }
+        }
+        return result
     }
 
     /// Nil for a file this app cannot use (bad JSON or a newer schema).
@@ -40,7 +54,7 @@ struct GameRecipes: Equatable {
               let games = root["games"] as? [[String: Any]] else { return nil }
         var result = GameRecipes(version: root["version"] as? Int ?? 0)
         for game in games {
-            let environment = (game["environment"] as? [String: String] ?? [:]).filter { allowed($0.key) }
+            let environment = environment(game["environment"])
             let recipe = Recipe(runtime: game["runtime"] as? String, environment: environment,
                                 vcRuntime: game["vcRuntime"] as? Bool ?? false,
                                 wineMono: game["wineMono"] as? Bool ?? false, note: game["note"] as? String,

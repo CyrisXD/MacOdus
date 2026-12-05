@@ -295,11 +295,12 @@ final class GameLauncher {
         process.arguments = Self.runArguments(
             folder: folder, wine: useLauncher ? launcher.path : runtime.wine64.path, exe: exe, market: market,
             licenses: licenseFolder, offline: offline, gameArguments: gameArguments)
-        var extra = bridge.environment
+        // The recipe comes first, so the values of the app always win over it.
+        var extra = GameCompat.environment(for: id)
+        extra.merge(bridge.environment) { _, new in new }
         // The player's choice in a save conflict: this start downloads or uploads all saves.
         if let saveSync { extra["XODUS_SAVE_SYNC"] = saveSync.rawValue }
         extra.merge(gameEnvironment) { _, new in new }
-        extra.merge(GameCompat.environment(for: id)) { _, new in new }
         extra.merge(Self.offlineEnvironment(accountKey: accountKey, offline: offline)) { _, new in new }
         if useLauncher {
             extra["IODUS_REAL_WINE"] = runtime.wine64.path
@@ -321,7 +322,8 @@ final class GameLauncher {
         // DLSS needs the NVIDIA GPU that D3DMetal then reports, so a recipe's other GPU
         // (Forza Horizon 6: Intel, against its AMD-only path) gives way. Highball runs FH6 as NVIDIA.
         if dlss { CompatibilityReport.gpuKeys.forEach { environment[$0] = nil } }
-        try runtime.useOwnXGameRuntime(gameFolder: folder, exe: exe, in: &environment)
+        // Optional, like the other steps: without it the game may still start.
+        try? runtime.useOwnXGameRuntime(gameFolder: folder, exe: exe, in: &environment)
         // macOS removes DYLD_* variables when it starts /bin/sh (a protected
         // program), so iodus-wine-launch gets these copies and restores them for Wine.
         if useLauncher {
