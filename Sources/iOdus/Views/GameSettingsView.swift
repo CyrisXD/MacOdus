@@ -22,12 +22,12 @@ struct GameSettingsView: View {
                 .font(.system(size: 18 * s))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.bottom, 10 * s)
-            ForEach(GameSettingsRow.allCases, id: \.self) { row in
+            ForEach(Array(model.gameSettingsRows(game).enumerated()), id: \.element) { index, row in
                 if row == .showInFinder { Spacer().frame(height: 14 * s) }
                 rowView(row, s)
-                    .focusFrame(model.gameSettingsIndex == row.rawValue, scale: s)
+                    .focusFrame(model.gameSettingsIndex == index, scale: s)
                     .contentShape(Rectangle())
-                    .onTapGesture { model.tapGameSettings(row.rawValue) }
+                    .onTapGesture { model.tapGameSettings(index) }
             }
             Spacer()
         }
@@ -50,17 +50,8 @@ struct GameSettingsView: View {
                 .frame(width: 56 * s)
                 .foregroundStyle(row == .uninstall ? Theme.buttonB : Theme.textSecondary)
             VStack(alignment: .leading, spacing: 6 * s) {
-                HStack(spacing: 8 * s) {
-                    Text(title)
-                        .font(.system(size: 24 * s, weight: .semibold))
-                    if row == .antiCheat {
-                        Image(systemName: "questionmark.circle")
-                            .font(.system(size: 18 * s))
-                            .foregroundStyle(Theme.textSecondary)
-                            .help(GameConfig.antiCheatHelp)
-                            .accessibilityLabel(GameConfig.antiCheatHelp)
-                    }
-                }
+                Text(title)
+                    .font(.system(size: 24 * s, weight: .semibold))
                 ForEach(detail, id: \.self) { line in
                     Text(line)
                         .font(.system(size: 18 * s))
@@ -72,7 +63,7 @@ struct GameSettingsView: View {
             Spacer()
             if row == .retina {
                 SwitchView(on: options.retina, scale: s)
-            } else if row == .antiCheat, model.usesEasyAntiCheat(game) {
+            } else if row == .antiCheat {
                 SwitchView(on: options.withoutAntiCheat == true, scale: s)
             } else if let value {
                 Text(value)
@@ -127,14 +118,11 @@ struct GameSettingsView: View {
             }
             return ("speedometer", "Performance overlay", [detail], value)
         case .antiCheat:
-            let title = "Play without Easy Anti-Cheat"
-            guard model.usesEasyAntiCheat(game) else {
-                return ("shield.slash", title, ["This game does not use Easy Anti-Cheat."], nil)
-            }
+            // Only games that use Easy Anti-Cheat have this row (gameSettingsRows).
             let detail = options.withoutAntiCheat == true
-                ? "On: the game starts without anti-cheat. It turns online play off and offers its offline mode."
+                ? "On: the game starts in its offline mode."
                 : "Off: the game does not start, because Easy Anti-Cheat does not run on a Mac."
-            return ("shield.slash", title, [detail, GameConfig.antiCheatWarning], nil)
+            return ("shield.slash", "Play without Easy Anti-Cheat", [detail, GameConfig.antiCheatWarning], nil)
         case .resetDisplay:
             guard model.isUnityGame(game) else {
                 return ("arrow.counterclockwise", "Reset display settings",
