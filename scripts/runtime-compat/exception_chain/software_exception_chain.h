@@ -73,17 +73,16 @@ static BOOL software_chain_enabled(void)
                 && RtlEqualUnicodeString(&base, &probe, TRUE)) mode = 1;
             if (chain_set && value.Length == 11 * sizeof(WCHAR) && !memcmp(buffer, L"probe-clean", value.Length)
                 && RtlEqualUnicodeString(&base, &probe, TRUE)) mode = 3;
-            /* No fixed instruction RVA is used by this optimization, so in iOdus every
-             * forzahorizon6.exe gets the chain, not only the builds MacGameFix validated
-             * (a game update would otherwise turn it off). software_chain_validated says
-             * whether this build is one of them, for the status line. The variable absent
-             * or "1" turns it on, any other value ("0") leaves it off. */
-            if ((chain_status == STATUS_VARIABLE_NOT_FOUND
-                 || (chain_set && value.Length == 1 * sizeof(WCHAR) && buffer[0] == '1'))
-                && RtlEqualUnicodeString(&base, &game, TRUE)
+            /* Header guard is additional to deployment's full executable SHA256.
+             * No fixed instruction RVA is used by this optimization.
+             * iOdus: the builds that MacGameFix validated get the chain by default
+             * (the variable absent or "1"). Any other forzahorizon6.exe build gets it
+             * only when WINE_SOFTWARE_EXCEPTION_CHAIN is "1" (an opt-in). Any other
+             * value ("0") leaves it off. */
+            if (RtlEqualUnicodeString(&base, &game, TRUE)
                 && nt->FileHeader.Machine == IMAGE_FILE_MACHINE_AMD64)
             {
-                mode = 2;
+                BOOL opt_in = chain_set && value.Length == 1 * sizeof(WCHAR) && buffer[0] == '1';
                 software_chain_validated =
                     (nt->FileHeader.TimeDateStamp == 0x6aea6132        /* the first validated build */
                      && nt->OptionalHeader.SizeOfImage == 0x0b3fd000
@@ -94,6 +93,7 @@ static BOOL software_chain_enabled(void)
                     || (nt->FileHeader.TimeDateStamp == 0x6b05e3b4     /* the Game Pass edition of build 498592 */
                      && nt->OptionalHeader.SizeOfImage == 0x0b405000
                      && nt->OptionalHeader.CheckSum == 0);
+                if (opt_in || (software_chain_validated && chain_status == STATUS_VARIABLE_NOT_FOUND)) mode = 2;
             }
         }
         {
