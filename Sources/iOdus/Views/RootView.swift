@@ -303,7 +303,8 @@ struct RootContent: View {
                 return [.init(.a, "Select"), .init(.b, "Back"), .init(.x, "Next filter"), .init(.y, "Search")]
             }
         case .downloads:
-            guard let task = model.focusedDownload else { return [.init(.b, "Back")] }
+            let limit = ButtonHint(.y, "Speed limit")
+            guard let task = model.focusedDownload else { return [.init(.b, "Back"), limit] }
             var hints: [ButtonHint] = []
             switch task.status {
             case .running where task.canPause: hints.append(.init(.a, "Pause"))
@@ -316,7 +317,7 @@ struct RootContent: View {
             case .running, .paused, .queued: hints.append(.init(.x, "Stop"))
             default: hints.append(.init(.x, "Remove from list"))
             }
-            return hints
+            return hints + [limit]
         case .settings:
             guard let row = model.focusedSettingsRow else { return [.init(.a, "Select"), .init(.b, "Back")] }
             switch row {

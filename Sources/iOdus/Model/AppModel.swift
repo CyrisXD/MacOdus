@@ -409,8 +409,16 @@ final class AppModel: ObservableObject {
         case .library: libraryFocus = .search
         case .store: storeFocus = .search
         case .home: openLibrarySearch()
+        case .downloads: cycleDownloadLimit()   // Y on Downloads: the next speed limit
         default: break
         }
+    }
+
+    /// The next download speed limit, for running downloads too.
+    func cycleDownloadLimit() {
+        AppSettings.downloadLimitKiB = AppSettings.nextDownloadLimit(after: AppSettings.downloadLimitKiB)
+        downloads.applyDownloadLimit()
+        objectWillChange.send()
     }
 
     /// The search box of the top bar on the home screen: open the library with the search active.
@@ -1115,6 +1123,7 @@ final class AppModel: ObservableObject {
             case .offlinePC: offlinePCAction()
             case .installFolder: chooseInstallFolder()
             case .rescan: rescanInstallFolder()
+            case .downloadLimit: cycleDownloadLimit()
             case .runtime: openRuntimes(gameID: nil)
             case .vcRuntime: installVCRuntime()
             case .fullScreen:
@@ -1744,7 +1753,7 @@ enum DetailAction: Int, CaseIterable {
 }
 
 enum SettingsRow: Int, CaseIterable {
-    case account, installFolder, rescan, fullScreen, performance, appUpdate, releaseNotes, updates, prereleases, runtime, vcRuntime,
+    case account, installFolder, downloadLimit, rescan, fullScreen, performance, appUpdate, releaseNotes, updates, prereleases, runtime, vcRuntime,
          backend, exportLogs, about, offlinePC
 }
 
@@ -1797,7 +1806,7 @@ enum SettingsCategory: Int, CaseIterable {
     var rows: [SettingsRow] {
         switch self {
         case .account: [.account, .offlinePC]
-        case .games: [.installFolder, .rescan]
+        case .games: [.installFolder, .downloadLimit, .rescan]
         case .display: [.fullScreen, .performance]
         case .runtimes: [.runtime, .vcRuntime]
         case .updates: [.appUpdate, .releaseNotes, .updates, .prereleases]

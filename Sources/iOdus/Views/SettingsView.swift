@@ -109,6 +109,11 @@ struct SettingsView: View {
         case .installFolder:
             let free = Bytes.freeSpace(at: model.downloads.installRoot).map { "\(Bytes.text($0)) free" }
             return ("folder", "Install folder", [model.installFolderText] + (free.map { [$0] } ?? []), "Change")
+        case .downloadLimit:
+            let kib = AppSettings.downloadLimitKiB
+            return ("gauge.with.dots.needle.50percent", "Download speed",
+                    [kib == 0 ? "Game downloads use all the bandwidth" : "Game downloads use at most \(AppSettings.downloadLimitText(kib)) · changes apply at once"],
+                    AppSettings.downloadLimitText(kib))
         case .rescan:
             return ("arrow.clockwise", "Rescan install folder",
                     ["Finds the games in the install folder that iOdus does not know, for example after a fresh install."],
