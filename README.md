@@ -9,7 +9,8 @@ game controller from the couch.
 
 > **Unofficial project.** MacOdus is not affiliated with, endorsed by, or
 > sponsored by Microsoft, Xbox, Apple, CodeWeavers, Xodus, Xodus Nexus, or
-> burghr and iOdus. It uses no Microsoft logos or fonts. Use it at your own risk.
+> burghr and iOdus. It is an experimental build based on iOdus. Use it at your
+> own risk.
 
 ## Contents
 
