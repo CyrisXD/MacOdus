@@ -26,13 +26,13 @@ struct GameSettingsView: View {
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 10 * s) {
-                        ForEach(GameSettingsRow.allCases, id: \.self) { row in
+                        ForEach(Array(model.gameSettingsRows(game).enumerated()), id: \.element) { index, row in
                             if row == .showInFinder { Spacer().frame(height: 8 * s) }
                             rowView(row, s)
-                                .rowFocus(model.gameSettingsIndex == row.rawValue, scale: s)
+                                .rowFocus(model.gameSettingsIndex == index, scale: s)
                                 .contentShape(Rectangle())
-                                .onTapGesture { model.tapGameSettings(row.rawValue) }
-                                .id(row.rawValue)
+                                .onTapGesture { model.tapGameSettings(index) }
+                                .id(index)
                         }
                     }
                     .padding(.bottom, 40 * s)
@@ -61,7 +61,7 @@ struct GameSettingsView: View {
             accessory = .toggle(options.retina)
         case .dlss where model.runtime(for: game).supportsDLSS:
             accessory = .toggle(GameOptions.wantsDLSS(options.dlss, recipe: GameCompat.environment(for: game.id)["D3DM_ENABLE_METALFX"]))
-        case .antiCheat where model.usesEasyAntiCheat(game):
+        case .antiCheat:
             accessory = .toggle(options.withoutAntiCheat == true)
         case .runtime, .metalBackend, .display, .performance:
             accessory = value.map { .choice($0) } ?? .none
@@ -73,8 +73,7 @@ struct GameSettingsView: View {
             accessory = value.map { .button($0) } ?? .none
         }
         return SettingRow(symbol: symbol, title: title, detail: detail, accessory: accessory,
-                          destructive: row == .uninstall,
-                          help: row == .antiCheat ? GameConfig.antiCheatHelp : nil, scale: s)
+                          destructive: row == .uninstall, scale: s)
             // A row whose work runs now is dimmed; its action does nothing until the work is done.
             .opacity(row == .resetDisplay && model.resettingDisplay == game.id ? 0.5 : 1)
     }
@@ -147,14 +146,11 @@ struct GameSettingsView: View {
             }
             return ("speedometer", "Performance overlay", [detail], value)
         case .antiCheat:
-            let title = "Play without Easy Anti-Cheat"
-            guard model.usesEasyAntiCheat(game) else {
-                return ("shield.slash", title, ["This game does not use Easy Anti-Cheat."], nil)
-            }
+            // Only games that use Easy Anti-Cheat have this row (gameSettingsRows).
             let detail = options.withoutAntiCheat == true
-                ? "On: the game starts without anti-cheat. It turns online play off and offers its offline mode."
+                ? "On: the game starts in its offline mode."
                 : "Off: the game does not start, because Easy Anti-Cheat does not run on a Mac."
-            return ("shield.slash", title, [detail, GameConfig.antiCheatWarning], nil)
+            return ("shield.slash", "Play without Easy Anti-Cheat", [detail, GameConfig.antiCheatWarning], nil)
         case .resetDisplay:
             guard model.isUnityGame(game) else {
                 return ("arrow.counterclockwise", "Reset display settings",

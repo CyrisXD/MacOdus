@@ -120,7 +120,7 @@ extension AppModel {
                     let on = options.withoutAntiCheat == true
                     automatic.append(.init(symbol: "shield.slash",
                                            title: on ? "Starts the game without Easy Anti-Cheat" : "Easy Anti-Cheat does not run on a Mac",
-                                           detail: on ? "You turned this on in the game settings. The game turns online play off and offers its offline mode. \(GameConfig.antiCheatWarning)"
+                                           detail: on ? "You turned this on in the game settings, so the game starts in its offline mode. \(GameConfig.antiCheatWarning)"
                                                       : "To play offline, turn on \"Play without Easy Anti-Cheat\" in the game settings. \(GameConfig.antiCheatWarning)",
                                            value: on ? "On" : "Off"))
                 }

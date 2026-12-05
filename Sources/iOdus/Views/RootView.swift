@@ -388,7 +388,7 @@ struct RootContent: View {
             return id == nil ? [.init(.a, "Set as default"), .init(.b, "Back"), .init(.x, "Prepare again")]
                 : [.init(.a, "Use"), .init(.b, "Back")]
         case .gameSettings:
-            let row = GameSettingsRow(rawValue: model.gameSettingsIndex)
+            let row = model.focusedGameSettingsRow
             let action = switch row {
             case .runtime, .showInFinder: "Open"
             case .uninstall: "Uninstall"
