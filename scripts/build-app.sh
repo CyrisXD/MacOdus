@@ -74,7 +74,7 @@ cat > "$L/SOURCES.md" <<SOURCES
 | Part | License | Source |
 |---|---|---|
 | MacOdus (the app, based on iOdus https://github.com/burghr/iOdus) | GPL-3.0 (GPL-3.0.txt) | https://github.com/CyrisXD/MacOdus, commit $(commit "$ROOT")$(dirty "$ROOT") |
-| xodus-cli (Contents/MacOS) | GPL-3.0 (GPL-3.0.txt) | https://github.com/CyrisXD/iodus-xodus (fork of https://github.com/burghr/iodus-xodus), commit $(commit "$BACKEND_REPO")$(dirty "$BACKEND_REPO") |
+| xodus-cli (Contents/MacOS) | GPL-3.0 (GPL-3.0.txt) | https://github.com/CyrisXD/MacOdus-backend (fork of https://github.com/burghr/iodus-xodus), branch macodus, commit $(commit "$BACKEND_REPO")$(dirty "$BACKEND_REPO") |
 | Xbox runtime DLLs (Contents/Resources/runtime): xgameruntime, windows.web, twinapi.appcore, iodus_wintypes | LGPL 2.1 or later (LGPL-2.1.txt) | Wine https://github.com/xodus-gaming/wine commit $(pin wine); xgameruntime https://github.com/xodus-gaming/xgameruntime commit $(pin xgameruntime); the patches in scripts/nexus-runtime-patches (from Xodus Nexus, MIT, see NOTICE.md there) and scripts/runtime-patches of MacOdus |
 | Forwarders and proxies (Contents/Resources/runtime): api-ms-win-core-*, d3d11, winhttp | GPL-3.0 (GPL-3.0.txt) | scripts/runtime-compat of MacOdus |
 | Wine loader (Contents/Helpers/WineLoader.app) | LGPL 2.1 or later (LGPL-2.1.txt) | Wine 11.18 loader/main.c with the changes of Highball (https://github.com/gauthierpiarrette/highball, spike/wineloader); scripts/runtime-compat/wineloader of iOdus |

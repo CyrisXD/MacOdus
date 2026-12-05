@@ -27,8 +27,9 @@ backends, more game recipes) that may not suit the original project yet.
 MacOdus is written in SwiftUI. iOdus is inspired by
 [Xodus Nexus](https://github.com/domsvoboda/xodus-nexus), but it is not a clone
 or a fork of it. The Xbox account work is done by the backend,
-[iodus-xodus](https://github.com/burghr/iodus-xodus/tree/iodus) (branch `iodus`), a fork of
-[Xodus](https://github.com/xodus-gaming/xodus) with the Nexus backend patches.
+[MacOdus-backend](https://github.com/CyrisXD/MacOdus-backend) (branch `macodus`), a fork of
+the iOdus backend [iodus-xodus](https://github.com/burghr/iodus-xodus/tree/iodus), which is
+a fork of [Xodus](https://github.com/xodus-gaming/xodus) with the Nexus backend patches.
 
 > **Unofficial project.** MacOdus is not affiliated with, endorsed by, or
 > sponsored by burghr or iOdus, Microsoft, Xbox, Apple, CodeWeavers, Xodus, or Xodus Nexus.
@@ -112,6 +113,7 @@ are separate builds.
 
 ```sh
 # 1. The backend (see the README of the backend repository)
+git clone -b macodus https://github.com/CyrisXD/MacOdus-backend.git ~/projects/iodus-xodus
 cd ~/projects/iodus-xodus
 cargo build --locked --release -p xodus-cli -p xodus-service
 
