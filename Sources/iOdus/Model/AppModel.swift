@@ -1639,6 +1639,16 @@ final class AppModel: ObservableObject {
             options.metalBackend = MetalBackend.nextChoice(after: options.metalBackend)
             gameOptions.set(game.id, options)
             if running { showToast("The Metal backend changes when you start the game again.", seconds: 5) }
+        case .dlss:
+            guard runtime(for: game).supportsDLSS else {
+                showToast("This runtime has no MetalFX bridge for DLSS.", seconds: 5)
+                return
+            }
+            let recipe = GameCompat.environment(for: game.id)["D3DM_ENABLE_METALFX"]
+            let on = !GameOptions.wantsDLSS(options.dlss, recipe: recipe)
+            options.dlss = on == GameOptions.wantsDLSS(nil, recipe: recipe) ? nil : on
+            gameOptions.set(game.id, options)
+            if running { showToast("DLSS changes when you start the game again.", seconds: 5) }
         case .retina:
             options.retina.toggle()
             gameOptions.set(game.id, options)

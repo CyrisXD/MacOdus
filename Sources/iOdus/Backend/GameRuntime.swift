@@ -308,6 +308,13 @@ struct GameRuntime: Sendable, Equatable {
         env["WINEDLLOVERRIDES"] = [env["WINEDLLOVERRIDES"], "xgameruntime=b"].compactMap { $0 }.joined(separator: ";")
     }
 
+    /// A runtime with Apple's NGX bridge (nvngx-on-metalfx.dll): it can offer DLSS through MetalFX.
+    var supportsDLSS: Bool {
+        let fm = FileManager.default
+        return fm.fileExists(atPath: root.appendingPathComponent("lib/wine/x86_64-windows/nvngx-on-metalfx.dll").path)
+            && fm.fileExists(atPath: root.appendingPathComponent("lib/external/libd3dshared.dylib").path)
+    }
+
     /// A D3DMetal 4 runtime: it can run games on Metal 3 or on Metal 4.
     var hasMetalBackendChoice: Bool { extraEnvironment["D3DM_MTL4"] != nil }
 
@@ -624,9 +631,7 @@ extension GameRuntime {
         let windows = root.appendingPathComponent("lib/wine/x86_64-windows")
         let unix = root.appendingPathComponent("lib/wine/x86_64-unix")
         let bridge = windows.appendingPathComponent("nvngx-on-metalfx.dll")
-        guard fm.fileExists(atPath: bridge.path),
-              fm.fileExists(atPath: root.appendingPathComponent("lib/external/libd3dshared.dylib").path)
-        else { return false }
+        guard supportsDLSS else { return false }
         let shim = try Data(contentsOf: bridge)
         for target in [windows.appendingPathComponent("nvngx.dll"),
                        prefix.appendingPathComponent("drive_c/windows/system32/nvngx.dll")]

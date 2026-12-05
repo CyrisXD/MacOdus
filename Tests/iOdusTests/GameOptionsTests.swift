@@ -87,6 +87,11 @@ final class GameSettingsModelTests: XCTestCase {
         model.confirm()
         XCTAssertNil(model.gameOptions.options(game.id).metalBackend)
 
+        // DLSS: the demo runtime has no MetalFX bridge, so A changes nothing.
+        model.move(.down)
+        model.confirm()
+        XCTAssertNil(model.gameOptions.options(game.id).dlss)
+
         // Display: the demo game is not a Unity game, so A changes nothing.
         model.move(.down)
         model.confirm()
@@ -109,7 +114,7 @@ final class GameSettingsModelTests: XCTestCase {
         XCTAssertEqual(model.overlayMode(for: game.id), .off)
         XCTAssertEqual(model.overlayMode(for: other.id), global, "Other games keep the default")
 
-        model.move(.up); model.move(.up); model.move(.up); model.move(.up); model.move(.up)
+        for _ in 0..<6 { model.move(.up) }
         model.confirm()
         XCTAssertEqual(model.screen, .runtimes(game.id), "The Runtime row opens the runtimes of the game")
         model.back()
@@ -159,6 +164,15 @@ final class GamingServicesVersionTests: XCTestCase {
         XCTAssertEqual(GameRuntime.packedVersion("1.2.3.4"), 0x0001_0002_0003_0004)
         XCTAssertNil(GameRuntime.packedVersion("1.2.3"), "Four parts")
         XCTAssertNil(GameRuntime.packedVersion("1.2.3.70000"), "Each part fits in 16 bits")
+    }
+}
+
+final class DLSSChoiceTests: XCTestCase {
+    func testDLSSIsOffUnlessTheRecipeOrThePlayerTurnsItOn() {
+        XCTAssertFalse(GameOptions.wantsDLSS(nil, recipe: nil))
+        XCTAssertTrue(GameOptions.wantsDLSS(nil, recipe: "1"))
+        XCTAssertFalse(GameOptions.wantsDLSS(false, recipe: "1"), "The player's choice wins")
+        XCTAssertTrue(GameOptions.wantsDLSS(true, recipe: nil))
     }
 }
 

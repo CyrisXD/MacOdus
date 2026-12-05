@@ -134,8 +134,11 @@ final class GameLauncher {
             // The d3d12.dll layer of this app version (D3DMetal 4 runtimes only).
             // If the copy fails, the game starts with the layer that the runtime has.
             _ = try? runtime.updateD3D12Layer()
-            // DLSS through MetalFX on D3DMetal runtimes. A recipe can turn it off.
-            if (try? await runtime.enableDLSS()) == true { gameEnvironment["D3DM_ENABLE_METALFX"] = "1" }
+            // DLSS through MetalFX, where the player or the game's recipe turns it on.
+            var dlss = false
+            if GameOptions.wantsDLSS(options.dlss, recipe: GameCompat.environment(for: id)["D3DM_ENABLE_METALFX"]) {
+                dlss = (try? await runtime.enableDLSS()) == true
+            }
             // The game's Retina choice. A change restarts the Wine processes of the prefix.
             try await runtime.applyRetinaMode(options.retina)
             // Some games check the Gaming Services version in the registry.
@@ -159,7 +162,7 @@ final class GameLauncher {
             }
             try startGame(id: id, title: title, folder: folder, exe: exe, cli: cli, bridge: bridge,
                           gameArguments: gameArguments, gameEnvironment: gameEnvironment,
-                          metalBackend: options.metalBackend, saveSync: saveSync, offline: offline)
+                          metalBackend: options.metalBackend, dlss: dlss, saveSync: saveSync, offline: offline)
         } catch {
             finish(id, error.localizedDescription)
         }
@@ -275,7 +278,7 @@ final class GameLauncher {
 
     private func startGame(id: String, title: String, folder: URL, exe: String,
                            cli: XodusCLI, bridge: XodusBridge, gameArguments: [String],
-                           gameEnvironment: [String: String], metalBackend: MetalBackend?, saveSync: SaveSync?,
+                           gameEnvironment: [String: String], metalBackend: MetalBackend?, dlss: Bool, saveSync: SaveSync?,
                            offline: Bool) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: Self.logFolder, withIntermediateDirectories: true)
@@ -313,6 +316,8 @@ final class GameLauncher {
             let metal4 = MetalBackend.usesMetal4(metalBackend, recipe: GameCompat.environment(for: id)["D3DM_MTL4"])
             environment["D3DM_MTL4"] = metal4 ? nil : "0"
         }
+        // The player's DLSS choice wins over the recipe's.
+        environment["D3DM_ENABLE_METALFX"] = dlss ? "1" : nil
         try runtime.useOwnXGameRuntime(gameFolder: folder, exe: exe, in: &environment)
         // macOS removes DYLD_* variables when it starts /bin/sh (a protected
         // program), so iodus-wine-launch gets these copies and restores them for Wine.

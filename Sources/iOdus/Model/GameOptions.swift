@@ -10,6 +10,12 @@ struct GameOptions: Codable, Equatable {
     var display: DisplayChoice?
     /// nil: automatic, Metal 4 on macOS 27 and later. Only D3DMetal 4 runtimes have both.
     var metalBackend: MetalBackend?
+    /// DLSS through MetalFX. nil: the game's recipe decides (D3DM_ENABLE_METALFX=1), else off.
+    var dlss: Bool?
+
+    /// With DLSS, D3DMetal reports an NVIDIA GPU, so some games take other code paths
+    /// or warn about the driver. It is on only where the player or the recipe turns it on.
+    static func wantsDLSS(_ choice: Bool?, recipe: String?) -> Bool { choice ?? (recipe == "1") }
 }
 
 /// The Metal backend of D3DMetal 4. Its Metal 4 backend needs macOS 27; the
@@ -74,7 +80,7 @@ struct GameOptionsStore {
 
 /// The rows of the Game settings page.
 enum GameSettingsRow: Int, CaseIterable {
-    case runtime, metalBackend, display, resetDisplay, retina, performance, showInFinder, uninstall
+    case runtime, metalBackend, dlss, display, resetDisplay, retina, performance, showInFinder, uninstall
 }
 
 extension PerformanceOverlayMode {

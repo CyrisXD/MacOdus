@@ -106,7 +106,7 @@ extension AppModel {
             if !lines.isEmpty { report.sections.append(.init(title: "What the recipe does", lines: lines)) }
         }
 
-        // What iOdus finds in the game files and in the runtime, for every game.
+        // What iOdus finds in the game files, for every game.
         var automatic: [CompatibilityReport.Line] = []
         if let path = downloads.installs[game.id]?.path {
             let folder = URL(fileURLWithPath: path)
@@ -126,11 +126,6 @@ extension AppModel {
                 }
             }
         }
-        if FileManager.default.fileExists(atPath: runtime.root.appendingPathComponent("lib/wine/x86_64-windows/nvngx-on-metalfx.dll").path),
-           recipe?.environment["D3DM_ENABLE_METALFX"] != "0" {
-            automatic.append(.init(symbol: "sparkles", title: "Offers DLSS through MetalFX",
-                                   detail: "The game sees an NVIDIA GPU and lists DLSS. Apple's MetalFX does the upscaling."))
-        }
         if !automatic.isEmpty {
             report.sections.append(.init(title: "What iOdus does by itself", lines: automatic))
         }
@@ -141,6 +136,11 @@ extension AppModel {
             settings.append(.init(symbol: "cube.transparent", title: "Metal backend",
                                   detail: options.metalBackend == nil ? "Automatic" : "Your choice",
                                   value: metal4 ? "Metal 4" : "Metal 3"))
+        }
+        if runtime.supportsDLSS {
+            settings.append(.init(symbol: "sparkles", title: "DLSS through MetalFX",
+                                  detail: options.dlss == nil ? "From the recipe" : "Your choice",
+                                  value: GameOptions.wantsDLSS(options.dlss, recipe: recipe?.environment["D3DM_ENABLE_METALFX"]) ? "On" : "Off"))
         }
         settings.append(.init(symbol: "rectangle.on.rectangle", title: "Retina resolution",
                               value: options.retina ? "On" : "Off"))
