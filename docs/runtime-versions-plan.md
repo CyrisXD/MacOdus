@@ -91,7 +91,7 @@ Wine 7.7) and adds a second runtime on Wine 11.
    bcrypt), FreeType (fonts), and their dependencies. Options:
    - A: an x86_64 Homebrew in `/usr/local` (fast, bottles; changes the system).
    - B: build the libraries from source into a private folder
-     (`~/projects/iodus-runtimes/deps`); slower, no system change. The
+     (`~/projects/macodus-runtimes/deps`); slower, no system change. The
      CrossOver source has GnuTLS and FreeType in `sources/`.
 3. Copy D3DMetal 3.0 from the installed GPTK 3.0-3 into the new runtime
    (`lib/external` and the PE DLLs). iOdus does not ship D3DMetal; it takes

@@ -506,7 +506,7 @@ final class AppModel: ObservableObject {
         storeLoadedAt = Date()
         for row in storeRows { for item in row.items { storeItems[item.id] = item } }
         backendInfo = BackendInfo(version: "xodus-cli 0.1.0", source: "Xodus 53ea781 · Nexus patches 0.2.14 (76)",
-                                  path: "~/projects/iodus-xodus/target/release/xodus-cli")
+                                  path: "~/projects/MacOdus-backend/target/release/xodus-cli")
         account = .ready
     }
 

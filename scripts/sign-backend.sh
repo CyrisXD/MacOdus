@@ -7,7 +7,7 @@
 # Usage: sign-backend.sh [release folder]
 set -eu
 
-RELEASE=${1:-$HOME/projects/iodus-xodus/target/release}
+RELEASE=${1:-$HOME/projects/MacOdus-backend/target/release}
 . "$(dirname "$0")/signing.sh"
 echo "Sign with: $IDENTITY"
 

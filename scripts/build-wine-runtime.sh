@@ -16,13 +16,13 @@
 # GPTK: the GPTK wine folder for D3DMetal (default: the iOdus runtime).
 # D3DMetal is Apple's binary; it is copied from the GPTK that the player installed.
 #
-# Usage: build-wine-runtime.sh [<work folder>]   (default ~/projects/iodus-runtimes)
+# Usage: build-wine-runtime.sh [<work folder>]   (default ~/projects/macodus-runtimes)
 # Everything is built as x86_64 through Rosetta, the same architecture as the
 # GPTK Wine. Nothing outside the work folder changes.
 set -eu
 SCRIPT=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")   # absolute: the stages change folders
 
-WORK=${1:-$HOME/projects/iodus-runtimes}
+WORK=${1:-$HOME/projects/macodus-runtimes}
 STAGE=${STAGE:-all}
 JOBS=${JOBS:-8}
 VERSION=26.3.0
@@ -189,7 +189,7 @@ stage_wine_make() {
 }
 
 # The iOdus DLLs from scripts/build-runtime.sh (Xodus Wine 11 tree with the Nexus patches).
-XODUS_COMPONENTS=${XODUS_COMPONENTS:-$HOME/projects/iodus-runtime-build/components}
+XODUS_COMPONENTS=${XODUS_COMPONENTS:-$HOME/projects/macodus-runtime-build/components}
 GPTK=${GPTK:-$HOME/Library/Application Support/iOdus/Runtime/gptk-3.0-3/Game Porting Toolkit.app/Contents/Resources/wine}
 RUNTIME_ID=crossover-26.3
 

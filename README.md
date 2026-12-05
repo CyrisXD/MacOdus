@@ -113,13 +113,13 @@ are separate builds.
 
 ```sh
 # 1. The backend (see the README of the backend repository)
-git clone -b macodus https://github.com/CyrisXD/MacOdus-backend.git ~/projects/iodus-xodus
-cd ~/projects/iodus-xodus
+git clone -b macodus https://github.com/CyrisXD/MacOdus-backend.git ~/projects/MacOdus-backend
+cd ~/projects/MacOdus-backend
 cargo build --locked --release -p xodus-cli -p xodus-service
 
 # 2. The Xbox runtime DLLs (Xodus Wine 11 tree + Nexus and MacOdus patches; long build)
 cd ~/projects/MacOdus
-scripts/build-runtime.sh ~/projects/iodus-runtime-build
+scripts/build-runtime.sh ~/projects/macodus-runtime-build
 
 # 3. Sign the backend: a Developer ID identity if the keychain has one, else
 #    the local "MacOdus Local Signing" identity (keeps the Keychain access)
@@ -138,7 +138,7 @@ scripts/build-app.sh            # makes build/MacOdus.app
 ```
 
 MacOdus finds `xodus-cli` in this order: `$IODUS_XODUS_CLI`, the app bundle, then
-`~/projects/iodus-xodus/target/release/xodus-cli`.
+`~/projects/MacOdus-backend/target/release/xodus-cli`.
 
 ### Scripts
 

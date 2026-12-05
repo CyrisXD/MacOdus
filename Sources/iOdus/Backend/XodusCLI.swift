@@ -40,7 +40,7 @@ final class XodusCLI: @unchecked Sendable {
             candidates.append(bundled)
         }
         candidates.append(fm.homeDirectoryForCurrentUser
-            .appendingPathComponent("projects/iodus-xodus/target/release/xodus-cli"))
+            .appendingPathComponent("projects/MacOdus-backend/target/release/xodus-cli"))
         return candidates.first { fm.isExecutableFile(atPath: $0.path) }.map(XodusCLI.init)
     }
 

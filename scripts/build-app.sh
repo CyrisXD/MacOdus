@@ -7,9 +7,9 @@
 #
 # Usage: scripts/build-app.sh [--notarize] [version]
 # Inputs (override with environment variables):
-#   BACKEND     the signed xodus-cli   (default ~/projects/iodus-xodus/target/release/xodus-cli)
-#   LOCK        backend source lock    (default ~/projects/iodus-xodus/nexus/backend-source.lock.json)
-#   COMPONENTS  runtime DLL folder     (default ~/projects/iodus-runtime-build/components)
+#   BACKEND     the signed xodus-cli   (default ~/projects/MacOdus-backend/target/release/xodus-cli)
+#   LOCK        backend source lock    (default ~/projects/MacOdus-backend/nexus/backend-source.lock.json)
+#   COMPONENTS  runtime DLL folder     (default ~/projects/macodus-runtime-build/components)
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -17,9 +17,9 @@ NOTARIZE=0
 if [ "${1:-}" = "--notarize" ]; then NOTARIZE=1; shift; fi
 VERSION=${1:-0.1.0}
 BUILD_NUMBER=$(git -C "$ROOT" rev-list --count HEAD)
-BACKEND=${BACKEND:-$HOME/projects/iodus-xodus/target/release/xodus-cli}
-LOCK=${LOCK:-$HOME/projects/iodus-xodus/nexus/backend-source.lock.json}
-COMPONENTS=${COMPONENTS:-$HOME/projects/iodus-runtime-build/components}
+BACKEND=${BACKEND:-$HOME/projects/MacOdus-backend/target/release/xodus-cli}
+LOCK=${LOCK:-$HOME/projects/MacOdus-backend/nexus/backend-source.lock.json}
+COMPONENTS=${COMPONENTS:-$HOME/projects/macodus-runtime-build/components}
 . "$ROOT/scripts/signing.sh"
 NOTARY_PROFILE=${NOTARY_PROFILE:-iodus-notary}
 APP="$ROOT/build/MacOdus.app"
@@ -59,7 +59,7 @@ cp "$COMPONENTS/highball-d3d12-shim.dll" "$APP/Contents/Resources/runtime/compat
 # Licenses and sources. MacOdus is GPL-3.0; xodus-cli is GPL-3.0 (Xodus); the
 # Xbox runtime DLLs are Wine code under the LGPL 2.1 or later. Both licenses
 # require that the user can get the exact source of this build.
-BACKEND_REPO=${BACKEND_REPO:-$HOME/projects/iodus-xodus}
+BACKEND_REPO=${BACKEND_REPO:-$HOME/projects/MacOdus-backend}
 [ -e "$BACKEND_REPO/.git" ] || { echo "Missing $BACKEND_REPO (needed for the source list)" >&2; exit 1; }
 L="$APP/Contents/Resources/LICENSES"
 mkdir -p "$L"
@@ -118,7 +118,7 @@ codesign --force $SIGN_FLAGS --entitlements "$ROOT/Resources/xodus-cli.entitleme
 # nz.sudolabs.macodus.wineloader (WINELOADER_PROFILE, kept out of the repository).
 # Without a Developer ID or the profile, the app has no helper and cannot start
 # those runtimes (GameRuntime.problem says so). -x86_64_layout_emulation needs Xcode 26.4.
-WINELOADER_PROFILE=${WINELOADER_PROFILE:-$HOME/projects/iodus-runtimes/signing/iodus-wineloader-developer-id.provisionprofile}
+WINELOADER_PROFILE=${WINELOADER_PROFILE:-$HOME/projects/macodus-runtimes/signing/iodus-wineloader-developer-id.provisionprofile}
 HELPER="$APP/Contents/Helpers/WineLoader.app"
 if [ "$DEVELOPER_ID" = 1 ] && [ -f "$WINELOADER_PROFILE" ]; then
   echo "== Build the Wine loader helper"

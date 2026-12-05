@@ -8,7 +8,7 @@
 # from Highball) in front of D3DMetal: Apple's d3d12.dll becomes d3d12_d3dmetal.dll
 # (renamed only; its content stays unchanged), and Wine finds it by its file name
 # (wine11-patches/builtin-by-file-name.patch, WINE_BUILTIN_BY_FILE_NAME).
-# SHIM: the built layer (default ~/projects/iodus-runtime-build/components/highball-d3d12-shim.dll).
+# SHIM: the built layer (default ~/projects/macodus-runtime-build/components/highball-d3d12-shim.dll).
 #
 # Usage: make-d3dmetal4-runtime.sh <runtime folder without D3DMetal> <GPTK 4 redist folder> <output folder>
 #   runtime folder: build-wine-runtime.sh STAGE=assemble (runtime/crossover-26.3)
@@ -22,7 +22,7 @@ set -eu
 [ $# -eq 3 ] || { sed -n '2,19p' "$0" >&2; exit 2; }
 SRC=$1 REDIST=$2 OUT=$3
 FRAMEWORK="$REDIST/lib/external/D3DMetal.framework"
-SHIM=${SHIM:-$HOME/projects/iodus-runtime-build/components/highball-d3d12-shim.dll}
+SHIM=${SHIM:-$HOME/projects/macodus-runtime-build/components/highball-d3d12-shim.dll}
 
 [ -f "$SRC/runtime.json" ] || { echo "No runtime.json in $SRC" >&2; exit 1; }
 [ -e "$SRC/lib/external" ] && { echo "$SRC already has D3DMetal. Use the assembled folder." >&2; exit 1; }
