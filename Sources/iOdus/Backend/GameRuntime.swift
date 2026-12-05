@@ -313,6 +313,9 @@ struct GameRuntime: Sendable, Equatable {
     }
 
     /// The environment for Wine and for `xodus-cli run`.
+    /// A D3DMetal 4 runtime: it can run games on Metal 3 or on Metal 4.
+    var hasMetalBackendChoice: Bool { extraEnvironment["D3DM_MTL4"] != nil }
+
     func environment(extra: [String: String] = [:], removing: [String] = []) -> [String: String] {
         var env = ProcessInfo.processInfo.environment
         env["WINEPREFIX"] = prefix.path
