@@ -129,6 +129,8 @@ final class GameLauncher {
             // The d3d12.dll layer of this app version (D3DMetal 4 runtimes only).
             // If the copy fails, the game starts with the layer that the runtime has.
             _ = try? runtime.updateD3D12Layer()
+            // DLSS through MetalFX on D3DMetal runtimes. A recipe can turn it off.
+            if (try? await runtime.enableDLSS()) == true { gameEnvironment["D3DM_ENABLE_METALFX"] = "1" }
             // The game's Retina choice. A change restarts the Wine processes of the prefix.
             try await runtime.applyRetinaMode(options.retina)
             // Some games check the Gaming Services version in the registry.
@@ -288,8 +290,8 @@ final class GameLauncher {
         var extra = bridge.environment
         // The player's choice in a save conflict: this start downloads or uploads all saves.
         if let saveSync { extra["XODUS_SAVE_SYNC"] = saveSync.rawValue }
-        extra.merge(GameCompat.environment(for: id)) { _, new in new }
         extra.merge(gameEnvironment) { _, new in new }
+        extra.merge(GameCompat.environment(for: id)) { _, new in new }
         extra.merge(Self.offlineEnvironment(accountKey: accountKey, offline: offline)) { _, new in new }
         if useLauncher {
             extra["IODUS_REAL_WINE"] = runtime.wine64.path

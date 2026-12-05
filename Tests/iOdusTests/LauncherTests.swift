@@ -245,4 +245,12 @@ final class GameCloseTests: XCTestCase {
         try Data(#"{"executable": "..\\evil.exe"}"#.utf8).write(to: eac.appendingPathComponent("Settings.json"))
         XCTAssertNil(GameConfig.easyAntiCheatTarget(in: folder, exe: "start_protected_game.exe"))
     }
+
+    func testTheNGXCoreKeyNeedsItsFullPath() {
+        let empty = "[Software\\\\Nvidia Corporation\\\\Global\\\\NGXCore] 1796292174\n#time=1\n\n[Software\\\\Policies] 1\n\"FullPath\"=\"x\"\n"
+        XCTAssertFalse(GameRuntime.hasNGXCorePath(empty), "A FullPath of the next key does not count")
+        let set = "[Software\\\\NVIDIA Corporation\\\\Global\\\\NGXCore] 1\n\"FullPath\"=\"C:\\\\Windows\\\\System32\"\n"
+        XCTAssertTrue(GameRuntime.hasNGXCorePath(set))
+        XCTAssertFalse(GameRuntime.hasNGXCorePath(""))
+    }
 }
