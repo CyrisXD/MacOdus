@@ -84,6 +84,9 @@ struct StoreView: View {
             .foregroundStyle(Theme.textPrimary)
             .padding(.horizontal, Theme.sidePadding * s)
             .padding(.top, 150 * s)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // A click outside an open filter dropdown closes it.
+            .background { if model.storeFilterMenu != nil { clickAway } }
         }
         .background(
             Theme.backdrop
@@ -270,6 +273,12 @@ struct StoreView: View {
                 }
             }
         }
+        // A click on the games while a dropdown is open only closes it.
+        .overlay { if model.storeFilterMenu != nil { clickAway } }
+    }
+
+    private var clickAway: some View {
+        Color.clear.contentShape(Rectangle()).onTapGesture { model.storeFilterMenu = nil }
     }
 
     /// Genre, Players and Sort: buttons that open a dropdown.

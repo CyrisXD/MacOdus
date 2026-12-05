@@ -418,7 +418,10 @@ extension AppModel {
         if storeFilterMenu == index { storeFilterMenu = nil } else { openStoreFilter(index) }
     }
 
-    func tapStoreSearch() { storeFocus = .search }
+    func tapStoreSearch() {
+        storeFilterMenu = nil
+        storeFocus = .search
+    }
 
     func tapStoreTile(row: Int, index: Int) {
         storeFocus = .rows
