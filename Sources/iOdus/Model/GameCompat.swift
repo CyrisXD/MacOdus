@@ -22,15 +22,22 @@ struct GameRecipes: Equatable {
     var version = 0
     var recipes: [String: Recipe] = [:]
 
-    /// The variables a recipe can set: D3DMetal's settings (D3DM_*), the OpenGL
-    /// forward-compatible context of CrossOver, and the PlayFab save adapter. The
-    /// file comes from the network, so every other name is dropped: other variables
-    /// can load code, point Wine or the backend at other files, or force a save upload.
-    static func allowed(_ key: String) -> Bool {
-        let names: Set<String> = ["CX_FWD_COMPAT_GL_CTX", "IODUS_PLAYFAB_ADAPTER"]
-        let prefixes = ["D3DM_"]
-        return names.contains(key) || prefixes.contains { key.hasPrefix($0) && key.count > $0.count }
-    }
+    /// The variables a recipe can set: D3DMetal's settings that take a value or a
+    /// switch, the OpenGL forward-compatible context of CrossOver, and the PlayFab save
+    /// adapter. The file comes from the network, so every other name is dropped: other
+    /// variables can load code (D3DM_NVNGX_PATH names a library), point Wine or the
+    /// backend at other files, or force a save upload.
+    static let allowedNames: Set<String> = [
+        "D3DM_BOUNDS_CHECK", "D3DM_DEVICE_DESCRIPTION", "D3DM_DEVICE_ID", "D3DM_DEVICE_REVISION",
+        "D3DM_DEVICE_SUBSYS", "D3DM_ENABLE_ASYNC_COMMIT", "D3DM_ENABLE_METALFX", "D3DM_EXE_OVERRIDE",
+        "D3DM_FLUSH_POS_INF_TO_NAN", "D3DM_FORCE_RTZ_TEXWRITE", "D3DM_IGNORE_D3D11_RENDER_BARRIERS",
+        "D3DM_LOD_BIAS", "D3DM_MAX_FPS", "D3DM_MIN_LOD_CLAMP", "D3DM_MTL4", "D3DM_MULTITHREADED_INTERFACE_ENABLE",
+        "D3DM_POSITION_INVARIANCE", "D3DM_RETAIN_REFERENCES", "D3DM_SAMPLE_NAN_TO_ZERO", "D3DM_SHOW_HUD_STATS",
+        "D3DM_SUPPORT_DXR", "D3DM_VENDOR_ID", "D3DM_WAIT_ON_RESET",
+        "CX_FWD_COMPAT_GL_CTX", "IODUS_PLAYFAB_ADAPTER",
+    ]
+
+    static func allowed(_ key: String) -> Bool { allowedNames.contains(key) }
 
     /// The environment of a recipe. A number or a true/false value becomes its
     /// text ("D3DM_MAX_FPS": 60 is "60"); a value of another type drops only its variable.
