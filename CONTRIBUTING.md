@@ -51,7 +51,7 @@ the plan before you write the code.
 
 ### Set up
 
-Follow the steps in [Build from source](README.md#build-from-source). You need:
+Follow the steps in [Build from source](docs/TECHNICAL.md#build-from-source). You need:
 
 - a Mac with Apple silicon and macOS 15 or later,
 - Xcode with the Swift 6 tools,
