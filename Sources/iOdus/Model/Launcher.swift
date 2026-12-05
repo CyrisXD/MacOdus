@@ -318,6 +318,9 @@ final class GameLauncher {
         }
         // The player's DLSS choice wins over the recipe's.
         environment["D3DM_ENABLE_METALFX"] = dlss ? "1" : nil
+        // DLSS needs the NVIDIA GPU that D3DMetal then reports, so a recipe's other GPU
+        // (Forza Horizon 6: Intel, against its AMD-only path) gives way. Highball runs FH6 as NVIDIA.
+        if dlss { CompatibilityReport.gpuKeys.forEach { environment[$0] = nil } }
         try runtime.useOwnXGameRuntime(gameFolder: folder, exe: exe, in: &environment)
         // macOS removes DYLD_* variables when it starts /bin/sh (a protected
         // program), so iodus-wine-launch gets these copies and restores them for Wine.

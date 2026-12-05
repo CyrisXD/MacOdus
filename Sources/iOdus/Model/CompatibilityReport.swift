@@ -19,11 +19,13 @@ struct CompatibilityReport: Equatable {
 
     var sections: [Section] = []
 
+    /// The variables that make D3DMetal report another GPU.
+    static let gpuKeys = ["D3DM_VENDOR_ID", "D3DM_DEVICE_ID", "D3DM_DEVICE_DESCRIPTION", "D3DM_DEVICE_REVISION", "D3DM_DEVICE_SUBSYS"]
+
     /// The environment variables of a recipe, as sentences. The GPU variables are one line.
     static func describe(environment: [String: String]) -> [Line] {
         var env = environment
         var lines: [Line] = []
-        let gpuKeys = ["D3DM_VENDOR_ID", "D3DM_DEVICE_ID", "D3DM_DEVICE_DESCRIPTION", "D3DM_DEVICE_REVISION", "D3DM_DEVICE_SUBSYS"]
         if gpuKeys.contains(where: { env[$0] != nil }) {
             let name = env["D3DM_DEVICE_DESCRIPTION"] ?? "another graphics card"
             lines.append(Line(symbol: "cpu", title: "Shows the game \(name)",

@@ -625,7 +625,9 @@ extension GameRuntime {
     /// for nvngx.dll (in the runtime and in system32, in place of Wine's placeholder),
     /// its unixlib must be a link to libd3dshared, and the loader finds it through the
     /// NGXCore FullPath key. With these and D3DM_ENABLE_METALFX=1, D3DMetal reports an
-    /// NVIDIA GPU and games list DLSS. Returns false for a runtime without the bridge.
+    /// NVIDIA GPU and games list DLSS. Games that use NVIDIA Streamline (Forza Horizon 6)
+    /// load NGX's core as _nvngx.dll from that folder, so the bridge is there under both
+    /// names (it is signed by Apple, and NGX checks that). Returns false for a runtime without the bridge.
     func enableDLSS() async throws -> Bool {
         let fm = FileManager.default
         let windows = root.appendingPathComponent("lib/wine/x86_64-windows")
@@ -633,15 +635,17 @@ extension GameRuntime {
         let bridge = windows.appendingPathComponent("nvngx-on-metalfx.dll")
         guard supportsDLSS else { return false }
         let shim = try Data(contentsOf: bridge)
-        for target in [windows.appendingPathComponent("nvngx.dll"),
-                       prefix.appendingPathComponent("drive_c/windows/system32/nvngx.dll")]
-        where (try? Data(contentsOf: target)) != shim {
-            try shim.write(to: target, options: .atomic)
-        }
-        let link = unix.appendingPathComponent("nvngx.so")
-        if (try? fm.destinationOfSymbolicLink(atPath: link.path)) != "../../external/libd3dshared.dylib" {
-            try? fm.removeItem(at: link)
-            try fm.createSymbolicLink(atPath: link.path, withDestinationPath: "../../external/libd3dshared.dylib")
+        let system32 = prefix.appendingPathComponent("drive_c/windows/system32")
+        for name in ["nvngx.dll", "_nvngx.dll"] {
+            for target in [windows.appendingPathComponent(name), system32.appendingPathComponent(name)]
+            where (try? Data(contentsOf: target)) != shim {
+                try shim.write(to: target, options: .atomic)
+            }
+            let link = unix.appendingPathComponent(name.replacingOccurrences(of: ".dll", with: ".so"))
+            if (try? fm.destinationOfSymbolicLink(atPath: link.path)) != "../../external/libd3dshared.dylib" {
+                try? fm.removeItem(at: link)
+                try fm.createSymbolicLink(atPath: link.path, withDestinationPath: "../../external/libd3dshared.dylib")
+            }
         }
         let registry = (try? String(contentsOf: prefix.appendingPathComponent("system.reg"), encoding: .utf8)) ?? ""
         if !Self.hasNGXCorePath(registry) {
