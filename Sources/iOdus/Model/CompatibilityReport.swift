@@ -114,8 +114,12 @@ extension AppModel {
                 let target = GameConfig.easyAntiCheatTarget(in: folder, exe: config)
                 let exe = target ?? config
                 if target != nil {
-                    automatic.append(.init(symbol: "shield.slash", title: "Starts the game without Easy Anti-Cheat",
-                                           detail: "Easy Anti-Cheat cannot run on a Mac. The game turns online play off and offers its offline mode."))
+                    let on = options.withoutAntiCheat == true
+                    automatic.append(.init(symbol: "shield.slash",
+                                           title: on ? "Starts the game without Easy Anti-Cheat" : "Easy Anti-Cheat does not run on a Mac",
+                                           detail: on ? "You turned this on in the game settings. The game turns online play off and offers its offline mode. \(GameConfig.antiCheatWarning)"
+                                                      : "To play offline, turn on \"Play without Easy Anti-Cheat\" in the game settings. \(GameConfig.antiCheatWarning)",
+                                           value: on ? "On" : "Off"))
                 }
                 let exeFolder = exe.split(whereSeparator: { $0 == "\\" || $0 == "/" }).dropLast()
                     .reduce(folder) { $0.appendingPathComponent(String($1)) }

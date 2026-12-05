@@ -50,8 +50,17 @@ struct GameSettingsView: View {
                 .frame(width: 56 * s)
                 .foregroundStyle(row == .uninstall ? Theme.buttonB : Theme.textSecondary)
             VStack(alignment: .leading, spacing: 6 * s) {
-                Text(title)
-                    .font(.system(size: 24 * s, weight: .semibold))
+                HStack(spacing: 8 * s) {
+                    Text(title)
+                        .font(.system(size: 24 * s, weight: .semibold))
+                    if row == .antiCheat {
+                        Image(systemName: "questionmark.circle")
+                            .font(.system(size: 18 * s))
+                            .foregroundStyle(Theme.textSecondary)
+                            .help(GameConfig.antiCheatHelp)
+                            .accessibilityLabel(GameConfig.antiCheatHelp)
+                    }
+                }
                 ForEach(detail, id: \.self) { line in
                     Text(line)
                         .font(.system(size: 18 * s))
@@ -63,6 +72,8 @@ struct GameSettingsView: View {
             Spacer()
             if row == .retina {
                 SwitchView(on: options.retina, scale: s)
+            } else if row == .antiCheat, model.usesEasyAntiCheat(game) {
+                SwitchView(on: options.withoutAntiCheat == true, scale: s)
             } else if let value {
                 Text(value)
                     .font(.system(size: 18 * s, weight: .medium))
@@ -115,6 +126,15 @@ struct GameSettingsView: View {
                 value = "Default"
             }
             return ("speedometer", "Performance overlay", [detail], value)
+        case .antiCheat:
+            let title = "Play without Easy Anti-Cheat"
+            guard model.usesEasyAntiCheat(game) else {
+                return ("shield.slash", title, ["This game does not use Easy Anti-Cheat."], nil)
+            }
+            let detail = options.withoutAntiCheat == true
+                ? "On: the game starts without anti-cheat. It turns online play off and offers its offline mode."
+                : "Off: the game does not start, because Easy Anti-Cheat does not run on a Mac."
+            return ("shield.slash", title, [detail, GameConfig.antiCheatWarning], nil)
         case .resetDisplay:
             guard model.isUnityGame(game) else {
                 return ("arrow.counterclockwise", "Reset display settings",

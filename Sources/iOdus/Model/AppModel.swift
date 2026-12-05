@@ -299,6 +299,13 @@ final class AppModel: ObservableObject {
         return stub
     }
 
+    /// Whether the installed game starts through Easy Anti-Cheat (start_protected_game.exe).
+    func usesEasyAntiCheat(_ game: Game) -> Bool {
+        guard let path = downloads.installs[game.id]?.path else { return false }
+        let folder = URL(fileURLWithPath: path)
+        return GameConfig.executable(in: folder).flatMap { GameConfig.easyAntiCheatTarget(in: folder, exe: $0) } != nil
+    }
+
     func isUnityGame(_ game: Game) -> Bool {
         guard let path = downloads.installs[game.id]?.path else { return false }
         if let known = unityCache[path] { return known }
@@ -1566,6 +1573,14 @@ final class AppModel: ObservableObject {
             options.display = Displays.next(after: options.display, in: Displays.wineOrder())
             gameOptions.set(game.id, options)
             if running { showToast("The display changes when you start the game again.", seconds: 5) }
+        case .antiCheat:
+            guard usesEasyAntiCheat(game) else {
+                showToast("This game does not use Easy Anti-Cheat.", seconds: 5)
+                return
+            }
+            options.withoutAntiCheat = options.withoutAntiCheat == true ? nil : true
+            gameOptions.set(game.id, options)
+            if options.withoutAntiCheat == true { showToast(GameConfig.antiCheatWarning, seconds: 6) }
         case .retina:
             options.retina.toggle()
             gameOptions.set(game.id, options)
