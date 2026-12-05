@@ -40,7 +40,7 @@ struct RuntimesView: View {
                     if i == 1, rows.first == .useDefault { Spacer().frame(height: 14 * s) }
                     RuntimeRowView(row: row, defaultRuntime: model.defaultRuntime(for: gameID), selected: i == inUse,
                                    download: model.runtimeDownload, release: rowRelease(row), scale: s)
-                        .focusFrame(model.runtimeIndex == i, scale: s)
+                        .rowFocus(model.runtimeIndex == i, scale: s)
                         .contentShape(Rectangle())
                         .onTapGesture { model.tapRuntime(i) }
                 }
@@ -100,36 +100,16 @@ struct RuntimeRowView: View {
     let scale: CGFloat
 
     var body: some View {
-        let s = scale
-        HStack(spacing: 24 * s) {
-            Image(systemName: symbol)
-                .font(.system(size: 30 * s))
-                .frame(width: 56 * s)
-                .foregroundStyle(selected ? Theme.accentBright : Theme.textSecondary)
-            VStack(alignment: .leading, spacing: 6 * s) {
-                Text(title)
-                    .font(.system(size: 24 * s, weight: .semibold))
-                    .lineLimit(1)
-                Text(detail)
-                    .font(.system(size: 18 * s))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            Spacer()
-            if selected {
-                Label("In use", systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 18 * s, weight: .medium))
-                    .foregroundStyle(Theme.accentBright)
-            } else if case .available = row, !isDownloading {
-                Text(release == nil ? "Download" : "Update")
-                    .font(.system(size: 18 * s, weight: .medium))
-                    .foregroundStyle(Theme.textSecondary)
-            }
+        let accessory: SettingAccessory
+        if selected {
+            accessory = .status("In use", symbol: "checkmark.circle.fill")
+        } else if case .available = row, !isDownloading {
+            accessory = .button(release == nil ? "Download" : "Update")
+        } else {
+            accessory = .none
         }
-        .padding(.horizontal, 22 * s)
-        .padding(.vertical, 14 * s)
-        .background(Theme.tile.opacity(0.9))
+        return SettingRow(symbol: symbol, title: title, detail: [detail], accessory: accessory,
+                          highlighted: selected, scale: scale)
     }
 
     private var isDownloading: Bool {
@@ -195,13 +175,14 @@ struct RuntimeFamilyBox: View {
                     .font(.system(size: 20 * s, weight: on ? .semibold : .regular))
                     .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 56 * s)
-                    .background(on ? Theme.accent.opacity(0.85) : Color.clear)
+                    .frame(height: 48 * s)
+                    .background(on ? Theme.tileFocused : Color.clear, in: RoundedRectangle(cornerRadius: 9 * s))
                     .contentShape(Rectangle())
                     .onTapGesture { choose(family) }
             }
         }
-        .background(Theme.tile.opacity(0.9))
-        .focusFrame(focused, scale: s)
+        .padding(4 * s)
+        .background(Theme.tile, in: RoundedRectangle(cornerRadius: SettingRow.radius * s))
+        .rowFocus(focused, scale: s)
     }
 }

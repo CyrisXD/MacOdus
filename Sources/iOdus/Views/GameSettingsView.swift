@@ -22,14 +22,25 @@ struct GameSettingsView: View {
                 .font(.system(size: 18 * s))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.bottom, 10 * s)
-            ForEach(GameSettingsRow.allCases, id: \.self) { row in
-                if row == .showInFinder { Spacer().frame(height: 14 * s) }
-                rowView(row, s)
-                    .focusFrame(model.gameSettingsIndex == row.rawValue, scale: s)
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.tapGameSettings(row.rawValue) }
+            // The rows scroll when the window is too short for all of them, and follow the focus.
+            ScrollViewReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 10 * s) {
+                        ForEach(GameSettingsRow.allCases, id: \.self) { row in
+                            if row == .showInFinder { Spacer().frame(height: 8 * s) }
+                            rowView(row, s)
+                                .rowFocus(model.gameSettingsIndex == row.rawValue, scale: s)
+                                .contentShape(Rectangle())
+                                .onTapGesture { model.tapGameSettings(row.rawValue) }
+                                .id(row.rawValue)
+                        }
+                    }
+                    .padding(.bottom, 40 * s)
+                }
+                .onChange(of: model.gameSettingsIndex) { _, index in
+                    withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(index, anchor: .center) }
+                }
             }
-            Spacer()
         }
         .foregroundStyle(Theme.textPrimary)
         .frame(maxWidth: 1100 * s, alignment: .leading)
@@ -44,39 +55,25 @@ struct GameSettingsView: View {
     private func rowView(_ row: GameSettingsRow, _ s: CGFloat) -> some View {
         let options = model.gameOptions.options(game.id)
         let (symbol, title, detail, value) = content(row, options)
-        return HStack(spacing: 24 * s) {
-            Image(systemName: symbol)
-                .font(.system(size: 30 * s))
-                .frame(width: 56 * s)
-                .foregroundStyle(row == .uninstall ? Theme.buttonB : Theme.textSecondary)
-            VStack(alignment: .leading, spacing: 6 * s) {
-                Text(title)
-                    .font(.system(size: 24 * s, weight: .semibold))
-                ForEach(detail, id: \.self) { line in
-                    Text(line)
-                        .font(.system(size: 18 * s))
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-            }
-            Spacer()
-            if row == .retina {
-                SwitchView(on: options.retina, scale: s)
-            } else if row == .dlss, model.runtime(for: game).supportsDLSS {
-                SwitchView(on: GameOptions.wantsDLSS(options.dlss, recipe: GameCompat.environment(for: game.id)["D3DM_ENABLE_METALFX"]),
-                           scale: s)
-            } else if let value {
-                Text(value)
-                    .font(.system(size: 18 * s, weight: .medium))
-                    .foregroundStyle(Theme.textSecondary)
-            }
+        let accessory: SettingAccessory
+        switch row {
+        case .retina:
+            accessory = .toggle(options.retina)
+        case .dlss where model.runtime(for: game).supportsDLSS:
+            accessory = .toggle(GameOptions.wantsDLSS(options.dlss, recipe: GameCompat.environment(for: game.id)["D3DM_ENABLE_METALFX"]))
+        case .runtime, .metalBackend, .display, .performance:
+            accessory = value.map { .choice($0) } ?? .none
+        case .showInFinder:
+            accessory = .button("Show")
+        case .uninstall:
+            accessory = .button("Uninstall")
+        default:
+            accessory = value.map { .button($0) } ?? .none
         }
-        .padding(.horizontal, 22 * s)
-        .padding(.vertical, 10 * s)
-        .background(Theme.tile.opacity(0.9))
-        // A row whose work runs now is dimmed; its action does nothing until the work is done.
-        .opacity(row == .resetDisplay && model.resettingDisplay == game.id ? 0.5 : 1)
+        return SettingRow(symbol: symbol, title: title, detail: detail, accessory: accessory,
+                          destructive: row == .uninstall, scale: s)
+            // A row whose work runs now is dimmed; its action does nothing until the work is done.
+            .opacity(row == .resetDisplay && model.resettingDisplay == game.id ? 0.5 : 1)
     }
 
     private func content(_ row: GameSettingsRow, _ options: GameOptions) -> (String, String, [String], String?) {

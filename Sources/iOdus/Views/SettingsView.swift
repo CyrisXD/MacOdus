@@ -15,10 +15,16 @@ struct SettingsView: View {
         HStack(alignment: .top, spacing: 48 * s) {
             categories(s)
                 .frame(width: 280 * s)
-            VStack(alignment: .leading, spacing: 10 * s) {
+            VStack(alignment: .leading, spacing: 12 * s) {
+                if let category = SettingsCategory(rawValue: model.settingsCategory) {
+                    Text(category.subtitle)
+                        .font(.system(size: 18 * s))
+                        .foregroundStyle(Theme.textSecondary)
+                        .padding(.bottom, 4 * s)
+                }
                 ForEach(Array(model.settingsRows.enumerated()), id: \.element) { index, row in
                     rowView(row, s)
-                        .focusFrame(model.focusedSettingsRow == row, scale: s)
+                        .rowFocus(model.focusedSettingsRow == row, scale: s)
                         .opacity(model.settingsFocus == .rows ? 1 : 0.75)
                         .contentShape(Rectangle())
                         .onTapGesture { model.tapSettings(index) }
@@ -53,8 +59,8 @@ struct SettingsView: View {
                 .padding(.horizontal, 14 * s)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(selected ? Theme.tile : .clear,
-                            in: RoundedRectangle(cornerRadius: Theme.cornerRadius * s))
-                .focusFrame(selected && model.settingsFocus == .categories, scale: s, radius: Theme.cornerRadius)
+                            in: RoundedRectangle(cornerRadius: 10 * s))
+                .rowFocus(selected && model.settingsFocus == .categories, scale: s, radius: 10)
                 .contentShape(Rectangle())
                 .onTapGesture { model.tapSettingsCategory(category.rawValue) }
             }
@@ -63,38 +69,14 @@ struct SettingsView: View {
 
     private func rowView(_ row: SettingsRow, _ s: CGFloat) -> some View {
         let (symbol, title, detail, action) = content(row)
-        return HStack(spacing: 24 * s) {
-            Image(systemName: symbol)
-                .font(.system(size: 30 * s))
-                .frame(width: 56 * s)
-                .foregroundStyle(Theme.textSecondary)
-            VStack(alignment: .leading, spacing: 6 * s) {
-                Text(title)
-                    .font(.system(size: 24 * s, weight: .semibold))
-                ForEach(detail, id: \.self) { line in
-                    Text(line)
-                        .font(.system(size: 18 * s))
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(row == .appUpdate ? 2 : 1)
-                        .truncationMode(.middle)
-                }
-            }
-            Spacer()
-            if row == .fullScreen {
-                SwitchView(on: AppSettings.startFullScreen, scale: s)
-            } else if row == .updates {
-                SwitchView(on: model.updateChecker.enabled, scale: s)
-            } else if row == .prereleases {
-                SwitchView(on: model.updateChecker.prereleases, scale: s)
-            } else if let action {
-                Text(action)
-                    .font(.system(size: 18 * s, weight: .medium))
-                    .foregroundStyle(Theme.textSecondary)
-            }
+        let accessory: SettingAccessory = switch row {
+        case .fullScreen: .toggle(AppSettings.startFullScreen)
+        case .updates: .toggle(model.updateChecker.enabled)
+        case .prereleases: .toggle(model.updateChecker.prereleases)
+        case .downloadLimit, .performance: action.map { .choice($0) } ?? .none
+        default: action.map { .button($0) } ?? .none
         }
-        .padding(.horizontal, 22 * s)
-        .padding(.vertical, 10 * s)
-        .background(Theme.tile.opacity(0.9))
+        return SettingRow(symbol: symbol, title: title, detail: detail, accessory: accessory, scale: s)
     }
 
     private func content(_ row: SettingsRow) -> (String, String, [String], String?) {
@@ -193,28 +175,7 @@ struct SettingsView: View {
         case .about:
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             return ("info.circle", "About MacOdus",
-                    ["Version \(version ?? "development build") · An unofficial build of iOdus by burghr", "Uses Xodus and the Game Porting Toolkit Wine"], nil)
+                    ["Version \(version ?? "development build") · Built on iOdus by burghr", "Xbox account backend by Xodus · Games run with Wine and Apple's D3DMetal"], nil)
         }
-    }
-}
-
-/// An on/off switch in the iOdus style. The row handles A and the click.
-struct SwitchView: View {
-    let on: Bool
-    let scale: CGFloat
-
-    var body: some View {
-        let s = scale
-        Capsule()
-            .fill(on ? Theme.accent : Color(white: 0.32))
-            .frame(width: 64 * s, height: 36 * s)
-            .overlay(alignment: on ? .trailing : .leading) {
-                Circle()
-                    .fill(.white)
-                    .frame(width: 28 * s, height: 28 * s)
-                    .padding(4 * s)
-                    .shadow(color: .black.opacity(0.3), radius: 2 * s, y: 1 * s)
-            }
-            .animation(.easeOut(duration: 0.15), value: on)
     }
 }

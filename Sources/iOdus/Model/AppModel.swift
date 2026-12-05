@@ -1865,6 +1865,18 @@ enum SettingsCategory: Int, CaseIterable {
         }
     }
 
+    /// One line under the page title that says what the category is for.
+    var subtitle: String {
+        switch self {
+        case .account: "Your Microsoft account, and play without a connection."
+        case .games: "Where games install, and how fast they download."
+        case .display: "How MacOdus and your games look on screen."
+        case .runtimes: "The Wine runtimes that run your games."
+        case .updates: "Keep MacOdus up to date."
+        case .about: "Version details, and logs for a bug report."
+        }
+    }
+
     var rows: [SettingsRow] {
         switch self {
         case .account: [.account, .offlinePC]
