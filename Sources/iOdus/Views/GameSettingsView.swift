@@ -61,6 +61,8 @@ struct GameSettingsView: View {
             accessory = .toggle(options.retina)
         case .dlss where model.runtime(for: game).supportsDLSS:
             accessory = .toggle(GameOptions.wantsDLSS(options.dlss, recipe: GameCompat.environment(for: game.id)["D3DM_ENABLE_METALFX"]))
+        case .antiCheat where model.usesEasyAntiCheat(game):
+            accessory = .toggle(options.withoutAntiCheat == true)
         case .runtime, .metalBackend, .display, .performance:
             accessory = value.map { .choice($0) } ?? .none
         case .showInFinder:
@@ -71,7 +73,8 @@ struct GameSettingsView: View {
             accessory = value.map { .button($0) } ?? .none
         }
         return SettingRow(symbol: symbol, title: title, detail: detail, accessory: accessory,
-                          destructive: row == .uninstall, scale: s)
+                          destructive: row == .uninstall,
+                          help: row == .antiCheat ? GameConfig.antiCheatHelp : nil, scale: s)
             // A row whose work runs now is dimmed; its action does nothing until the work is done.
             .opacity(row == .resetDisplay && model.resettingDisplay == game.id ? 0.5 : 1)
     }
@@ -143,6 +146,15 @@ struct GameSettingsView: View {
                 value = "Default"
             }
             return ("speedometer", "Performance overlay", [detail], value)
+        case .antiCheat:
+            let title = "Play without Easy Anti-Cheat"
+            guard model.usesEasyAntiCheat(game) else {
+                return ("shield.slash", title, ["This game does not use Easy Anti-Cheat."], nil)
+            }
+            let detail = options.withoutAntiCheat == true
+                ? "On: the game starts without anti-cheat. It turns online play off and offers its offline mode."
+                : "Off: the game does not start, because Easy Anti-Cheat does not run on a Mac."
+            return ("shield.slash", title, [detail, GameConfig.antiCheatWarning], nil)
         case .resetDisplay:
             guard model.isUnityGame(game) else {
                 return ("arrow.counterclockwise", "Reset display settings",

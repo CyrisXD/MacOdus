@@ -18,6 +18,8 @@ struct SettingRow: View {
     var accessory: SettingAccessory = .none
     var destructive = false
     var highlighted = false
+    /// A (?) after the title that explains the row when the pointer rests on it.
+    var help: String?
     let scale: CGFloat
 
     static let radius: CGFloat = 12
@@ -34,10 +36,20 @@ struct SettingRow: View {
                         .foregroundStyle(destructive ? Theme.buttonB : (highlighted ? Theme.background : Theme.textPrimary))
                 }
             VStack(alignment: .leading, spacing: 4 * s) {
-                Text(title)
-                    .font(.system(size: 22 * s, weight: .semibold))
-                    .foregroundStyle(destructive ? Theme.buttonB : Theme.textPrimary)
-                    .lineLimit(1)
+                HStack(spacing: 8 * s) {
+                    Text(title)
+                        .font(.system(size: 22 * s, weight: .semibold))
+                        .foregroundStyle(destructive ? Theme.buttonB : Theme.textPrimary)
+                        .lineLimit(1)
+                    if let help {
+                        Image(systemName: "questionmark.circle")
+                            .font(.system(size: 17 * s, weight: .medium))
+                            .foregroundStyle(Theme.textSecondary)
+                            .contentShape(Rectangle())
+                            .help(help)
+                            .accessibilityLabel(help)
+                    }
+                }
                 ForEach(detail, id: \.self) { line in
                     Text(line)
                         .font(.system(size: 17 * s))

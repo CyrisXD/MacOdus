@@ -743,6 +743,15 @@ enum GameConfig {
         return target
     }
 
+    /// The warning of the "Play without Easy Anti-Cheat" switch.
+    static let antiCheatWarning = "This disables anti-cheat. Use at your own risk."
+
+    /// The help (?) of the switch: what it does, and that it is EOS's own feature.
+    static let antiCheatHelp = "Easy Anti-Cheat is part of Epic Online Services (EOS). EOS has a built-in "
+        + "\"null\" anti-cheat client for games that offer an offline mode, which MacOdus turns on with "
+        + "EOS_USE_ANTICHEATCLIENTNULL=1. Easy Anti-Cheat then does not load, and the game turns its online "
+        + "modes off itself and offers its offline mode. MacOdus changes no game files and patches nothing."
+
     /// EOS starts its null anti-cheat client with this variable.
     static let nullAntiCheat = ["EOS_USE_ANTICHEATCLIENTNULL": "1"]
 

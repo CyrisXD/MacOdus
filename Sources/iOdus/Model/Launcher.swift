@@ -96,6 +96,11 @@ final class GameLauncher {
         }
         var gameEnvironment: [String: String] = [:]
         if let target = GameConfig.easyAntiCheatTarget(in: folder, exe: exe) {
+            // Only with the player's opt-in for this game. Easy Anti-Cheat itself cannot run on a Mac.
+            guard options.withoutAntiCheat == true else {
+                return finish(id, "\(title) uses Easy Anti-Cheat, which does not run on a Mac. To play offline, turn on "
+                              + "\"Play without Easy Anti-Cheat\" in the game settings. \(GameConfig.antiCheatWarning)")
+            }
             exe = target
             gameEnvironment = GameConfig.nullAntiCheat
         }

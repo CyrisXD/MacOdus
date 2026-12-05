@@ -114,8 +114,9 @@ You can also click every tile and button with the mouse.
   progress.
 - **Anti-cheat and online play:** anti-cheat services do not run on a Mac, so
   online modes that need them are not available. For games that ship with Easy
-  Anti-Cheat and have an offline mode, MacOdus starts the game without it, so you
-  can still play locally.
+  Anti-Cheat and have an offline mode, you can turn on **Play without Easy
+  Anti-Cheat** in the game's settings (off by default, at your own risk) to play
+  locally. It uses Epic Online Services' own null anti-cheat client.
 - **Encrypted DLLs:** a few games keep their DLLs encrypted too (not only the
   game executable). The default Wine 7.7 runtime cannot start them yet.
 - **Achievements** that games track as events (rather than unlocking directly)

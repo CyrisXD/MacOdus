@@ -12,6 +12,9 @@ struct GameOptions: Codable, Equatable {
     var metalBackend: MetalBackend?
     /// DLSS through MetalFX. nil: the game's recipe decides (D3DM_ENABLE_METALFX=1), else off.
     var dlss: Bool?
+    /// true: an Easy Anti-Cheat game starts without anti-cheat, offline (the
+    /// player's opt-in for each game). nil or false: the game does not start.
+    var withoutAntiCheat: Bool?
 
     /// With DLSS, D3DMetal reports an NVIDIA GPU, so some games take other code paths
     /// or warn about the driver. It is on only where the player or the recipe turns it on.
@@ -80,7 +83,7 @@ struct GameOptionsStore {
 
 /// The rows of the Game settings page.
 enum GameSettingsRow: Int, CaseIterable {
-    case runtime, metalBackend, dlss, display, resetDisplay, retina, performance, showInFinder, uninstall
+    case runtime, metalBackend, dlss, display, resetDisplay, retina, performance, antiCheat, showInFinder, uninstall
 }
 
 extension PerformanceOverlayMode {
