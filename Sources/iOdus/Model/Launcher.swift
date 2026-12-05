@@ -91,8 +91,18 @@ final class GameLauncher {
         if let chosen { runtime = chosen }
         guard let cli else { return finish(id, "The backend is not available.") }
         if let problem = runtime.problem { return finish(id, problem) }
-        guard let exe = GameConfig.executable(in: folder) else {
+        guard var exe = GameConfig.executable(in: folder) else {
             return finish(id, "MicrosoftGame.Config of \(title) names no executable.")
+        }
+        var gameEnvironment: [String: String] = [:]
+        if let target = GameConfig.easyAntiCheatTarget(in: folder, exe: exe) {
+            // Only with the player's opt-in for this game. Easy Anti-Cheat itself cannot run on a Mac.
+            guard options.withoutAntiCheat == true else {
+                return finish(id, "\(title) uses Easy Anti-Cheat, which does not run on a Mac. To play offline, turn on "
+                              + "\"Play without Easy Anti-Cheat\" in the game settings. \(GameConfig.antiCheatWarning)")
+            }
+            exe = target
+            gameEnvironment = GameConfig.nullAntiCheat
         }
         stopRequested = false
         do {
@@ -151,7 +161,8 @@ final class GameLauncher {
                 }
             }
             try startGame(id: id, title: title, folder: folder, exe: exe, cli: cli, bridge: bridge,
-                          gameArguments: gameArguments, saveSync: saveSync, offline: offline)
+                          gameArguments: gameArguments, gameEnvironment: gameEnvironment,
+                          saveSync: saveSync, offline: offline)
         } catch {
             finish(id, error.localizedDescription)
         }
@@ -266,7 +277,8 @@ final class GameLauncher {
     // MARK: - Game
 
     private func startGame(id: String, title: String, folder: URL, exe: String,
-                           cli: XodusCLI, bridge: XodusBridge, gameArguments: [String], saveSync: SaveSync?,
+                           cli: XodusCLI, bridge: XodusBridge, gameArguments: [String],
+                           gameEnvironment: [String: String], saveSync: SaveSync?,
                            offline: Bool) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: Self.logFolder, withIntermediateDirectories: true)
@@ -288,6 +300,7 @@ final class GameLauncher {
         extra.merge(bridge.environment) { _, new in new }
         // The player's choice in a save conflict: this start downloads or uploads all saves.
         if let saveSync { extra["XODUS_SAVE_SYNC"] = saveSync.rawValue }
+        extra.merge(gameEnvironment) { _, new in new }
         extra.merge(Self.offlineEnvironment(accountKey: accountKey, offline: offline)) { _, new in new }
         if useLauncher {
             extra["IODUS_REAL_WINE"] = runtime.wine64.path

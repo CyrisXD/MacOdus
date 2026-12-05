@@ -299,6 +299,13 @@ final class AppModel: ObservableObject {
         return stub
     }
 
+    /// Whether the installed game starts through Easy Anti-Cheat (start_protected_game.exe).
+    func usesEasyAntiCheat(_ game: Game) -> Bool {
+        guard let path = downloads.installs[game.id]?.path else { return false }
+        let folder = URL(fileURLWithPath: path)
+        return GameConfig.executable(in: folder).flatMap { GameConfig.easyAntiCheatTarget(in: folder, exe: $0) } != nil
+    }
+
     func isUnityGame(_ game: Game) -> Bool {
         guard let path = downloads.installs[game.id]?.path else { return false }
         if let known = unityCache[path] { return known }
@@ -1162,7 +1169,9 @@ final class AppModel: ObservableObject {
             chooseRuntime()
         case .gameSettings(let id):
             guard let game = game(id) else { return }
-            chooseGameSetting(GameSettingsRow.allCases[gameSettingsIndex], game: game)
+            let rows = gameSettingsRows(game)
+            guard rows.indices.contains(gameSettingsIndex) else { return }
+            chooseGameSetting(rows[gameSettingsIndex], game: game)
         case .compatibility(let id):
             guard let game = game(id), compatibilityIndex == compatibilityReport(for: game).sections.count,
                   let url = recipeSourceURL else { return }
@@ -1526,10 +1535,23 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// The rows of a game's settings page: the Easy Anti-Cheat row only for a game that uses it.
+    func gameSettingsRows(_ game: Game) -> [GameSettingsRow] {
+        GameSettingsRow.allCases.filter { $0 != .antiCheat || usesEasyAntiCheat(game) }
+    }
+
+    /// The focused row of the Game settings page.
+    var focusedGameSettingsRow: GameSettingsRow? {
+        guard case .gameSettings(let id) = screen, let game = game(id) else { return nil }
+        let rows = gameSettingsRows(game)
+        return rows.indices.contains(gameSettingsIndex) ? rows[gameSettingsIndex] : nil
+    }
+
     private func moveGameSettings(_ d: Direction) {
+        guard case .gameSettings(let id) = screen, let game = game(id) else { return }
         switch d {
         case .up: gameSettingsIndex = max(0, gameSettingsIndex - 1)
-        case .down: gameSettingsIndex = min(GameSettingsRow.allCases.count - 1, gameSettingsIndex + 1)
+        case .down: gameSettingsIndex = min(gameSettingsRows(game).count - 1, gameSettingsIndex + 1)
         default: break
         }
     }
@@ -1566,6 +1588,10 @@ final class AppModel: ObservableObject {
             options.display = Displays.next(after: options.display, in: Displays.wineOrder())
             gameOptions.set(game.id, options)
             if running { showToast("The display changes when you start the game again.", seconds: 5) }
+        case .antiCheat:
+            options.withoutAntiCheat = options.withoutAntiCheat == true ? nil : true
+            gameOptions.set(game.id, options)
+            if options.withoutAntiCheat == true { showToast(GameConfig.antiCheatWarning, seconds: 6) }
         case .retina:
             options.retina.toggle()
             gameOptions.set(game.id, options)

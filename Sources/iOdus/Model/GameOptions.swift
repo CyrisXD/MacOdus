@@ -8,6 +8,9 @@ struct GameOptions: Codable, Equatable {
     var overlay: PerformanceOverlayMode?
     /// nil: the game chooses its display. Only Unity games can use a choice now.
     var display: DisplayChoice?
+    /// true: an Easy Anti-Cheat game starts without anti-cheat, offline (the
+    /// player's opt-in for each game). nil or false: the game does not start.
+    var withoutAntiCheat: Bool?
 }
 
 /// A display that a game starts on. The name shows the choice when the
@@ -42,7 +45,7 @@ struct GameOptionsStore {
 
 /// The rows of the Game settings page.
 enum GameSettingsRow: Int, CaseIterable {
-    case runtime, display, resetDisplay, retina, performance, showInFinder, uninstall
+    case runtime, display, resetDisplay, retina, performance, antiCheat, showInFinder, uninstall
 }
 
 extension PerformanceOverlayMode {

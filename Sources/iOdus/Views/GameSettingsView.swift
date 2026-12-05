@@ -22,12 +22,12 @@ struct GameSettingsView: View {
                 .font(.system(size: 18 * s))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.bottom, 10 * s)
-            ForEach(GameSettingsRow.allCases, id: \.self) { row in
+            ForEach(Array(model.gameSettingsRows(game).enumerated()), id: \.element) { index, row in
                 if row == .showInFinder { Spacer().frame(height: 14 * s) }
                 rowView(row, s)
-                    .focusFrame(model.gameSettingsIndex == row.rawValue, scale: s)
+                    .focusFrame(model.gameSettingsIndex == index, scale: s)
                     .contentShape(Rectangle())
-                    .onTapGesture { model.tapGameSettings(row.rawValue) }
+                    .onTapGesture { model.tapGameSettings(index) }
             }
             Spacer()
         }
@@ -63,6 +63,8 @@ struct GameSettingsView: View {
             Spacer()
             if row == .retina {
                 SwitchView(on: options.retina, scale: s)
+            } else if row == .antiCheat {
+                SwitchView(on: options.withoutAntiCheat == true, scale: s)
             } else if let value {
                 Text(value)
                     .font(.system(size: 18 * s, weight: .medium))
@@ -115,6 +117,12 @@ struct GameSettingsView: View {
                 value = "Default"
             }
             return ("speedometer", "Performance overlay", [detail], value)
+        case .antiCheat:
+            // Only games that use Easy Anti-Cheat have this row (gameSettingsRows).
+            let detail = options.withoutAntiCheat == true
+                ? "On: the game starts in its offline mode."
+                : "Off: the game does not start, because Easy Anti-Cheat does not run on a Mac."
+            return ("shield.slash", "Play without Easy Anti-Cheat", [detail, GameConfig.antiCheatWarning], nil)
         case .resetDisplay:
             guard model.isUnityGame(game) else {
                 return ("arrow.counterclockwise", "Reset display settings",

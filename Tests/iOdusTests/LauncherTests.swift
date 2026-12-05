@@ -231,4 +231,18 @@ final class GameCloseTests: XCTestCase {
         XCTAssertTrue(GameRuntime.components.contains("winhttp.dll"),
                       "The winhttp proxy adds WINHTTP_OPTION_URL for the Xbox Live requests of games")
     }
+
+    func testAnEasyAntiCheatGameStartsItsOwnExecutable() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let eac = folder.appendingPathComponent("EasyAntiCheat")
+        try FileManager.default.createDirectory(at: eac, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data(#"{"executable": "FairlightConcept\\Binaries\\WinGDK\\GoWEDay.exe"}"#.utf8)
+            .write(to: eac.appendingPathComponent("Settings.json"))
+        XCTAssertEqual(GameConfig.easyAntiCheatTarget(in: folder, exe: "start_protected_game.exe"),
+                       #"FairlightConcept\Binaries\WinGDK\GoWEDay.exe"#)
+        XCTAssertNil(GameConfig.easyAntiCheatTarget(in: folder, exe: "Game.exe"))
+        try Data(#"{"executable": "..\\evil.exe"}"#.utf8).write(to: eac.appendingPathComponent("Settings.json"))
+        XCTAssertNil(GameConfig.easyAntiCheatTarget(in: folder, exe: "start_protected_game.exe"))
+    }
 }

@@ -26,6 +26,17 @@ final class GameOptionsTests: XCTestCase {
                        [:], "The default settings remove the entry")
     }
 
+    func testPlayingWithoutEasyAntiCheatIsOffByDefaultAndKeepsOlderSettings() throws {
+        XCTAssertNil(GameOptions().withoutAntiCheat, "Off until the player turns it on for the game")
+        // Settings saved before the switch existed still load.
+        let old = Data(#"{"9PCR3Z2MSM4T":{"retina":true}}"#.utf8)
+        defaults.set(old, forKey: GameOptionsStore.key)
+        let store = GameOptionsStore(defaults: defaults)
+        XCTAssertEqual(store.options("9PCR3Z2MSM4T"), GameOptions(retina: true))
+        store.set("9N4PT8HGCDHQ", GameOptions(withoutAntiCheat: true))
+        XCTAssertEqual(store.options("9N4PT8HGCDHQ").withoutAntiCheat, true)
+    }
+
     func testOverlayChoiceCyclesThroughTheDefault() {
         var choice: PerformanceOverlayMode? = nil
         var seen: [PerformanceOverlayMode?] = []

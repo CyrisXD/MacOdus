@@ -109,7 +109,18 @@ extension AppModel {
         var automatic: [CompatibilityReport.Line] = []
         if let path = downloads.installs[game.id]?.path {
             let folder = URL(fileURLWithPath: path)
-            if let exe = GameConfig.executable(in: folder) {
+            if let config = GameConfig.executable(in: folder) {
+                // The game starts this executable; with Easy Anti-Cheat, the real one behind the launcher.
+                let target = GameConfig.easyAntiCheatTarget(in: folder, exe: config)
+                let exe = target ?? config
+                if target != nil {
+                    let on = options.withoutAntiCheat == true
+                    automatic.append(.init(symbol: "shield.slash",
+                                           title: on ? "Starts the game without Easy Anti-Cheat" : "Easy Anti-Cheat does not run on a Mac",
+                                           detail: on ? "You turned this on in the game settings, so the game starts in its offline mode. \(GameConfig.antiCheatWarning)"
+                                                      : "To play offline, turn on \"Play without Easy Anti-Cheat\" in the game settings. \(GameConfig.antiCheatWarning)",
+                                           value: on ? "On" : "Off"))
+                }
                 let exeFolder = exe.split(whereSeparator: { $0 == "\\" || $0 == "/" }).dropLast()
                     .reduce(folder) { $0.appendingPathComponent(String($1)) }
                 if FileManager.default.fileExists(atPath: exeFolder.appendingPathComponent("xgameruntime.dll").path) {
