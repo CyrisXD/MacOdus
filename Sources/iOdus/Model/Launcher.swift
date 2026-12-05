@@ -116,6 +116,11 @@ final class GameLauncher {
                 state = .preparing(id: id, step: "Installing the Visual C++ runtime")
                 try? await runtime.installVCRuntime()
             }
+            // Wine Mono for a game with mixed-mode .NET DLLs. A failure does not stop the game.
+            if GameCompat.needsWineMono(id), !WineMono.isInstalled(in: runtime.root) {
+                state = .preparing(id: id, step: "Installing Wine Mono")
+                try? await runtime.installWineMono()
+            }
             // A new build of the runtime: update the prefix without the Wine Mono dialog.
             if runtime.needsWineUpdate() {
                 state = .preparing(id: id, step: "Updating the game runtime")
@@ -278,10 +283,11 @@ final class GameLauncher {
         process.arguments = Self.runArguments(
             folder: folder, wine: useLauncher ? launcher.path : runtime.wine64.path, exe: exe, market: market,
             licenses: licenseFolder, offline: offline, gameArguments: gameArguments)
-        var extra = bridge.environment
+        // The recipe comes first, so the values of the app always win over it.
+        var extra = GameCompat.environment(for: id)
+        extra.merge(bridge.environment) { _, new in new }
         // The player's choice in a save conflict: this start downloads or uploads all saves.
         if let saveSync { extra["XODUS_SAVE_SYNC"] = saveSync.rawValue }
-        extra.merge(GameCompat.environment(for: id)) { _, new in new }
         extra.merge(Self.offlineEnvironment(accountKey: accountKey, offline: offline)) { _, new in new }
         if useLauncher {
             extra["IODUS_REAL_WINE"] = runtime.wine64.path
@@ -293,6 +299,8 @@ final class GameLauncher {
         }
         extra.merge(overlayMode.gameEnvironment) { _, new in new }
         var environment = runtime.environment(extra: extra)
+        // Optional, like the other steps: without it the game may still start.
+        try? runtime.useOwnXGameRuntime(gameFolder: folder, exe: exe, in: &environment)
         // macOS removes DYLD_* variables when it starts /bin/sh (a protected
         // program), so iodus-wine-launch gets these copies and restores them for Wine.
         if useLauncher {
