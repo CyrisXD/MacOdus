@@ -36,15 +36,15 @@ struct RuntimesView: View {
             let inUse = model.runtimeRowInUse(for: gameID)
             VStack(alignment: .leading, spacing: 10 * s) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
-                    RuntimeRowView(row: row, defaultRuntime: model.defaultRuntime, selected: i == inUse,
+                    RuntimeRowView(row: row, defaultRuntime: model.defaultRuntime(for: gameID), selected: i == inUse,
                                    download: model.runtimeDownload, release: rowRelease(row), scale: s)
                         .frame(height: 86 * s)
                         .focusFrame(model.runtimeIndex == i, scale: s)
                         .contentShape(Rectangle())
                         .onTapGesture { model.tapRuntime(i) }
                 }
-                if rows.isEmpty {
-                    Text("No runtime of this kind is available on this Mac.")
+                if !rows.contains(where: { $0.family != nil }) {
+                    Text(emptyText)
                         .font(.system(size: 18 * s))
                         .foregroundStyle(Theme.textSecondary)
                         .padding(.vertical, 20 * s)
@@ -60,6 +60,19 @@ struct RuntimesView: View {
         .background(
             LinearGradient(colors: [Color(white: 0.10), Theme.background], startPoint: .top, endPoint: .bottom)
         )
+    }
+
+    /// Why the shown technology has no runtime.
+    private var emptyText: String {
+        guard model.runtimeFamily == .fex else { return "No runtime of this kind is available on this Mac." }
+        let macOS = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        if let minimum = RuntimeDownload.highballArm64.minimumMacOS, macOS < minimum {
+            return "The FEX runtimes need macOS \(minimum) or later. This Mac has macOS \(macOS)."
+        }
+        if GameRuntime.signedLoader == nil {
+            return "This copy of iOdus has no signed Wine loader, so it cannot run the FEX runtimes."
+        }
+        return "No FEX runtime is installed. Download one in Settings > Runtimes."
     }
 
     /// The installed release of a download row (an update), or nil.
