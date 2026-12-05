@@ -621,14 +621,19 @@ extension GameRuntime {
     /// its unixlib must be a link to libd3dshared, and the loader finds it through the
     /// NGXCore FullPath key. With these and D3DM_ENABLE_METALFX=1, D3DMetal reports an
     /// NVIDIA GPU and games list DLSS. Returns false for a runtime without the bridge.
+    /// A runtime with Apple's NGX bridge (nvngx-on-metalfx.dll): it can offer DLSS through MetalFX.
+    var supportsDLSS: Bool {
+        let fm = FileManager.default
+        return fm.fileExists(atPath: root.appendingPathComponent("lib/wine/x86_64-windows/nvngx-on-metalfx.dll").path)
+            && fm.fileExists(atPath: root.appendingPathComponent("lib/external/libd3dshared.dylib").path)
+    }
+
     func enableDLSS() async throws -> Bool {
         let fm = FileManager.default
         let windows = root.appendingPathComponent("lib/wine/x86_64-windows")
         let unix = root.appendingPathComponent("lib/wine/x86_64-unix")
         let bridge = windows.appendingPathComponent("nvngx-on-metalfx.dll")
-        guard fm.fileExists(atPath: bridge.path),
-              fm.fileExists(atPath: root.appendingPathComponent("lib/external/libd3dshared.dylib").path)
-        else { return false }
+        guard supportsDLSS else { return false }
         let shim = try Data(contentsOf: bridge)
         for target in [windows.appendingPathComponent("nvngx.dll"),
                        prefix.appendingPathComponent("drive_c/windows/system32/nvngx.dll")]
