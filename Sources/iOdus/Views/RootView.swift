@@ -348,10 +348,15 @@ struct RootContent: View {
             case .search:
                 return [.init(.a, "Show results"), .init(.b, model.storeSearch.isEmpty ? "Leave search" : "Clear")]
             default:
-                if model.storeBrowse != nil {
-                    return [.init(.a, "Select"), .init(.b, "Back"),
-                            .init(.x, model.storeBrowseAlphabetical ? "Game Pass order" : "Sort A to Z"),
-                            .init(.y, "Filter")]
+                if model.storeFilterMenu != nil {
+                    return [.init(.a, "Choose"), .init(.b, "Close")]
+                }
+                if model.showsStoreResults {
+                    let sorts = StoreSort.allCases
+                    let next = sorts[(sorts.firstIndex(of: model.storeFilter.sort)! + 1) % sorts.count]
+                    return [.init(.a, model.storeFocus == .filters ? "Open" : "Select"), .init(.b, "Back"),
+                            .init(.x, "Sort: " + next.title(search: model.storeBrowse == nil)),
+                            .init(.y, model.storeBrowse != nil ? "Filter" : "Search")]
                 }
                 return [.init(.a, "Select"), .init(.b, "Back"), .init(.x, "Refresh"), .init(.y, "Search")]
             }

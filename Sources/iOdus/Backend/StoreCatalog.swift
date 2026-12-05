@@ -9,6 +9,54 @@ struct StoreItem: Identifiable, Equatable {
     var tileArt: URL?
     var heroArt: URL?
     var gamePass = false
+    var genres: [String] = []
+    var players: Set<StorePlayers> = []
+    var released: Date?
+    var rating: Double?
+}
+
+/// Who a game is for, from the Store's feature flags.
+enum StorePlayers: String, CaseIterable {
+    case single, coop, multiplayer
+
+    var title: String {
+        switch self {
+        case .single: "Single player"
+        case .coop: "Co-op"
+        case .multiplayer: "Multiplayer"
+        }
+    }
+
+    static func from(_ attributes: Set<String>) -> Set<StorePlayers> {
+        var result: Set<StorePlayers> = []
+        if attributes.contains("SinglePlayer") { result.insert(.single) }
+        if !attributes.isDisjoint(with: ["XblOnlineCoop", "XblLocalCoop", "XblCrossPlatformCoop"]) { result.insert(.coop) }
+        if !attributes.isDisjoint(with: ["XblOnlineMultiPlayer", "XblLocalMultiPlayer", "XblCrossPlatformMultiPlayer"]) {
+            result.insert(.multiplayer)
+        }
+        return result
+    }
+}
+
+enum StoreSort: CaseIterable {
+    case list, alphabetical, newest, rating
+
+    /// `list` is the order of the page: Game Pass order, or the best match of a search.
+    func title(search: Bool) -> String {
+        switch self {
+        case .list: search ? "Best match" : "Game Pass order"
+        case .alphabetical: "A to Z"
+        case .newest: "Newest"
+        case .rating: "Highest rated"
+        }
+    }
+}
+
+/// The filters of the Store's result grid. nil is "any".
+struct StoreFilter: Equatable {
+    var genre: String?
+    var players: StorePlayers?
+    var sort = StoreSort.list
 }
 
 struct StoreRow: Identifiable, Equatable {
@@ -64,15 +112,34 @@ struct StoreCatalog {
         return uniqueIDs(rows.dropFirst().compactMap { $0["id"] as? String })
     }
 
-    /// The games of a "See all" page: those whose title contains `query`,
-    /// in the order of the list, or A to Z.
-    static func browse(_ items: [StoreItem], query: String, alphabetical: Bool) -> [StoreItem] {
+    /// The games of a result grid: those whose title contains `query` and that
+    /// match the filter, in the filter's order. Games without a date or a
+    /// rating go last; ties keep the order of the list.
+    static func browse(_ items: [StoreItem], query: String, filter: StoreFilter = StoreFilter()) -> [StoreItem] {
         let query = searchTitle(query)
-        var list = query.isEmpty ? items : items.filter { searchTitle($0.title).localizedCaseInsensitiveContains(query) }
-        if alphabetical {
-            list.sort { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        let list = items.filter {
+            (query.isEmpty || searchTitle($0.title).localizedCaseInsensitiveContains(query))
+                && (filter.genre.map($0.genres.contains) ?? true)
+                && (filter.players.map($0.players.contains) ?? true)
         }
-        return list
+        let ranked = Array(list.enumerated())
+        let sorted: [(offset: Int, element: StoreItem)]
+        switch filter.sort {
+        case .list: return list
+        case .alphabetical:
+            sorted = ranked.sorted { $0.element.title.localizedStandardCompare($1.element.title) == .orderedAscending }
+        case .newest:
+            sorted = ranked.sorted { ($0.element.released ?? .distantPast, -$0.offset) > ($1.element.released ?? .distantPast, -$1.offset) }
+        case .rating:
+            sorted = ranked.sorted { ($0.element.rating ?? -1, -$0.offset) > ($1.element.rating ?? -1, -$1.offset) }
+        }
+        return sorted.map(\.element)
+    }
+
+    /// The genres of a list, the most common first, for the Genre filter.
+    static func genres(in items: [StoreItem]) -> [String] {
+        let counts = items.flatMap(\.genres).reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+        return counts.keys.sorted { (counts[$0]!, $1) > (counts[$1]!, $0) }
     }
 
     /// The product IDs that the web player can stream (the cloud "All games" list).
@@ -196,7 +263,9 @@ struct StoreCatalog {
             return StoreItem(id: entry.id, title: product.title, publisher: product.publisher ?? "",
                              price: gamePass ? "Included" : entry.price,
                              tileArt: product.tileArt, heroArt: product.heroArt,
-                             gamePass: gamePass || entry.price == "Included")
+                             gamePass: gamePass || entry.price == "Included",
+                             genres: product.genres, players: product.players,
+                             released: product.released, rating: product.rating)
         }
     }
 

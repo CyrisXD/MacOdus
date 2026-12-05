@@ -232,18 +232,24 @@ struct StoreView: View {
     private func results(_ s: CGFloat, width: CGFloat, height: CGFloat) -> some View {
         let c = model.storeColumns, gap: CGFloat = 18 * s
         let tile = (width - gap * CGFloat(c - 1)) / CGFloat(c)
-        VStack(alignment: .leading, spacing: 16 * s) {
-            if let browse = model.storeBrowse {
-                Text(browse.title)
-                    .font(.system(size: 24 * s, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                Text(browseLine)
-            } else {
-                searchLine
+        HStack(alignment: .center, spacing: 24 * s) {
+            VStack(alignment: .leading, spacing: 8 * s) {
+                if let browse = model.storeBrowse {
+                    Text(browse.title)
+                        .font(.system(size: 24 * s, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                    Text(browseLine)
+                } else {
+                    searchLine
+                }
             }
+            .font(.system(size: 18 * s))
+            .foregroundStyle(Theme.textSecondary)
+            Spacer(minLength: 0)
+            filterBar(s)
         }
-        .font(.system(size: 18 * s))
-        .foregroundStyle(Theme.textSecondary)
+        // The open dropdown draws over the grid.
+        .zIndex(1)
         let row = model.storeResultIndex / c
         let shift = max(0, row - 1)
         // From below the search box and the result count to above the hints.
@@ -266,10 +272,37 @@ struct StoreView: View {
         }
     }
 
+    /// Genre, Players and Sort: buttons that open a dropdown.
+    private func filterBar(_ s: CGFloat) -> some View {
+        HStack(spacing: 12 * s) {
+            ForEach(0..<3, id: \.self) { i in
+                let options = model.storeFilterOptions(i)
+                let choice = model.storeFilterChoice(i)
+                FilterButton(label: ["Genre", "Players", "Sort"][i],
+                             value: i < 2 && choice == 0 ? "Any" : options[min(choice, options.count - 1)],
+                             active: i < 2 ? choice != 0 : choice != 0,
+                             open: model.storeFilterMenu == i,
+                             focused: model.storeFocus == .filters && model.storeFilterIndex == i && model.storeFilterMenu == nil,
+                             scale: s)
+                    .onTapGesture { model.tapStoreFilter(i) }
+                    .overlay(alignment: .topTrailing) {
+                        if model.storeFilterMenu == i {
+                            FilterMenu(options: options, chosen: choice, focused: model.storeFilterOption, scale: s,
+                                       onPick: { model.pickStoreFilter($0) })
+                                .offset(y: 54 * s)
+                                .transition(.opacity.combined(with: .offset(y: -6 * s)))
+                        }
+                    }
+                    .zIndex(model.storeFilterMenu == i ? 1 : 0)
+            }
+        }
+        .animation(.easeOut(duration: 0.14), value: model.storeFilterMenu)
+    }
+
     /// "120 of 465 games, A to Z" on a "See all" page.
     private var browseLine: String {
         let total = model.storeBrowse?.all.count ?? 0
-        let order = model.storeBrowseAlphabetical ? "A to Z" : "in Game Pass order"
+        let order = model.storeFilter.sort.title(search: false)
         switch model.storeSearchState {
         case .loading: return "Loading \(total) games…"
         case .failed(let message): return "Not all games could load: \(message)"
@@ -293,6 +326,82 @@ struct StoreView: View {
                 Text("\(model.storeResults.count) results")
             }
         }
+    }
+}
+
+/// A filter of the result grid: its name, its value and a chevron.
+private struct FilterButton: View {
+    let label: String
+    let value: String
+    let active: Bool
+    let open: Bool
+    let focused: Bool
+    let scale: CGFloat
+
+    var body: some View {
+        let s = scale
+        HStack(spacing: 8 * s) {
+            Text(label).foregroundStyle(Theme.textSecondary)
+            Text(value).fontWeight(.semibold)
+                .foregroundStyle(active ? Theme.textPrimary : Theme.textSecondary)
+                .lineLimit(1)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 12 * s, weight: .bold))
+                .foregroundStyle(Theme.textSecondary)
+                .rotationEffect(.degrees(open ? 180 : 0))
+        }
+        .font(.system(size: 17 * s))
+        .padding(.leading, 18 * s)
+        .padding(.trailing, 16 * s)
+        .frame(height: 44 * s)
+        .background(open || active ? Theme.tileFocused : Theme.tile, in: Capsule())
+        .overlay(Capsule().strokeBorder(.white.opacity(open ? 0.35 : 0.08), lineWidth: 1 * s))
+        .focusFrame(focused, scale: s, radius: 22)
+        .contentShape(Capsule())
+    }
+}
+
+/// The open dropdown of a filter: up and down move, A or a click chooses.
+private struct FilterMenu: View {
+    let options: [String]
+    let chosen: Int
+    let focused: Int
+    let scale: CGFloat
+    let onPick: (Int) -> Void
+
+    var body: some View {
+        let s = scale, rowHeight = 44 * s
+        ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 2 * s) {
+                    ForEach(Array(options.enumerated()), id: \.offset) { i, option in
+                        HStack(spacing: 12 * s) {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 13 * s, weight: .bold))
+                                .opacity(i == chosen ? 1 : 0)
+                            Text(option).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .font(.system(size: 17 * s, weight: i == chosen ? .semibold : .regular))
+                        .foregroundStyle(i == focused || i == chosen ? Theme.textPrimary : Theme.textSecondary)
+                        .padding(.horizontal, 14 * s)
+                        .frame(height: rowHeight)
+                        .background(i == focused ? Color.white.opacity(0.12) : .clear,
+                                    in: RoundedRectangle(cornerRadius: 8 * s))
+                        .contentShape(Rectangle())
+                        .onTapGesture { onPick(i) }
+                        .id(i)
+                    }
+                }
+                .padding(6 * s)
+            }
+            .frame(width: 280 * s, height: min(CGFloat(options.count), 9) * (rowHeight + 2 * s) + 12 * s)
+            .onChange(of: focused) { _, i in proxy.scrollTo(i) }
+            .onAppear { proxy.scrollTo(focused, anchor: .center) }
+        }
+        .background(Color(red: 0.11, green: 0.11, blue: 0.12), in: RoundedRectangle(cornerRadius: 14 * s))
+        .overlay(RoundedRectangle(cornerRadius: 14 * s).strokeBorder(.white.opacity(0.12), lineWidth: 1 * s))
+        .shadow(color: .black.opacity(0.55), radius: 24 * s, y: 10 * s)
     }
 }
 

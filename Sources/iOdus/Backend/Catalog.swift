@@ -16,6 +16,11 @@ struct CatalogProduct {
     /// The launcher of the publisher when the Store has no package for the game
     /// (for example "the EA app"). Xodus cannot install these games.
     var launcher: String? = nil
+    /// For the Store filters.
+    var genres: [String] = []
+    var players: Set<StorePlayers> = []
+    var released: Date? = nil
+    var rating: Double? = nil
 }
 
 /// The text, pictures, and facts of a Store page.
@@ -135,7 +140,11 @@ struct Catalog {
             titleId: titleId(product),
             bundledIds: bundledIds(product),
             consoleOnly: consoleOnly(product),
-            launcher: launcher(product))
+            launcher: launcher(product),
+            genres: genres(product),
+            players: StorePlayers.from(attributes(product)),
+            released: released(product),
+            rating: rating(product).average)
     }
 
     /// The launcher that installs a game with no Store package. Nil for a game with a
@@ -259,27 +268,42 @@ struct Catalog {
             details.trailer = storeURL(video["HLS"], hostSuffix: "microsoft.com", "xboxservices.com").map(trailerURL)
             details.trailerPreview = storeURL((video["PreviewImage"] as? [String: Any])?["Uri"], hostSuffix: "s-microsoft.com")
         }
-        details.genres = properties["Categories"] as? [String]
-            ?? (properties["Category"] as? String).map { [$0] } ?? []
-        // "2027-02-23T16:00:00.0000000Z": the time counts, it is the next day in some time zones.
-        if let raw = market["OriginalReleaseDate"] as? String, raw.count >= 10 {
-            let formatter = ISO8601DateFormatter()
-            details.released = raw.count >= 19 ? formatter.date(from: raw.prefix(19) + "Z") : nil
-            if details.released == nil {
-                formatter.formatOptions = [.withFullDate]
-                details.released = formatter.date(from: String(raw.prefix(10)))
-            }
-        }
+        details.genres = genres(product)
+        details.released = released(product)
         details.ageRating = ageRating(market["ContentRatings"] as? [[String: Any]] ?? [])
-        let allTime = (market["UsageData"] as? [[String: Any]] ?? []).first { $0["AggregateTimeSpan"] as? String == "AllTime" }
-        if let count = allTime?["RatingCount"] as? Int, count > 0 {
-            details.rating = (allTime?["AverageRating"] as? NSNumber)?.doubleValue
-            details.ratingCount = count
-        }
+        (details.rating, details.ratingCount) = rating(product)
         details.developer = (localized["DeveloperName"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        let attributes = Set((properties["Attributes"] as? [[String: Any]] ?? []).compactMap { $0["Name"] as? String })
+        let attributes = attributes(product)
         details.features = featureNames.compactMap { attributes.contains($0.key) ? $0.label : nil }
         return details
+    }
+
+    static func genres(_ product: [String: Any]) -> [String] {
+        let properties = product["Properties"] as? [String: Any] ?? [:]
+        return properties["Categories"] as? [String] ?? (properties["Category"] as? String).map { [$0] } ?? []
+    }
+
+    static func attributes(_ product: [String: Any]) -> Set<String> {
+        let properties = product["Properties"] as? [String: Any] ?? [:]
+        return Set((properties["Attributes"] as? [[String: Any]] ?? []).compactMap { $0["Name"] as? String })
+    }
+
+    /// "2027-02-23T16:00:00.0000000Z": the time counts, it is the next day in some time zones.
+    static func released(_ product: [String: Any]) -> Date? {
+        let market = (product["MarketProperties"] as? [[String: Any]])?.first ?? [:]
+        guard let raw = market["OriginalReleaseDate"] as? String, raw.count >= 10 else { return nil }
+        let formatter = ISO8601DateFormatter()
+        if raw.count >= 19, let date = formatter.date(from: raw.prefix(19) + "Z") { return date }
+        formatter.formatOptions = [.withFullDate]
+        return formatter.date(from: String(raw.prefix(10)))
+    }
+
+    /// The average stars of all time, and how many players rated.
+    static func rating(_ product: [String: Any]) -> (average: Double?, count: Int) {
+        let market = (product["MarketProperties"] as? [[String: Any]])?.first ?? [:]
+        let allTime = (market["UsageData"] as? [[String: Any]] ?? []).first { $0["AggregateTimeSpan"] as? String == "AllTime" }
+        guard let count = allTime?["RatingCount"] as? Int, count > 0 else { return (nil, 0) }
+        return ((allTime?["AverageRating"] as? NSNumber)?.doubleValue, count)
     }
 
     /// The catalog gives trailers on cdn-dynmedia-1.microsoft.com, which refuses

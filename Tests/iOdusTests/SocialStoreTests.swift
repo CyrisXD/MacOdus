@@ -42,12 +42,76 @@ final class SocialStoreTests: XCTestCase {
     func testBrowseFiltersAndSorts() {
         let items = ["Starfield", "Forza Horizon™ 5", "DOOM Eternal", "Forza Motorsport"]
             .enumerated().map { StoreItem(id: "9N00000000\($0.offset)", title: $0.element) }
-        XCTAssertEqual(StoreCatalog.browse(items, query: "", alphabetical: false).map(\.title), items.map(\.title))
-        XCTAssertEqual(StoreCatalog.browse(items, query: "forza horizon 5", alphabetical: false).map(\.title),
+        XCTAssertEqual(StoreCatalog.browse(items, query: "").map(\.title), items.map(\.title))
+        XCTAssertEqual(StoreCatalog.browse(items, query: "forza horizon 5").map(\.title),
                        ["Forza Horizon™ 5"])
-        XCTAssertEqual(StoreCatalog.browse(items, query: " FORZA ", alphabetical: true).map(\.title),
+        XCTAssertEqual(StoreCatalog.browse(items, query: " FORZA ", filter: StoreFilter(sort: .alphabetical)).map(\.title),
                        ["Forza Horizon™ 5", "Forza Motorsport"])
-        XCTAssertEqual(StoreCatalog.browse(items, query: "", alphabetical: true).first?.title, "DOOM Eternal")
+        XCTAssertEqual(StoreCatalog.browse(items, query: "", filter: StoreFilter(sort: .alphabetical)).first?.title, "DOOM Eternal")
+    }
+
+    func testFiltersByGenreAndPlayersAndSortsByDateAndRating() {
+        let day = Date(timeIntervalSince1970: 86_400)
+        let items = [
+            StoreItem(id: "9N0000000001", title: "Old", genres: ["Racing"], players: [.single], released: day, rating: 4.5),
+            StoreItem(id: "9N0000000002", title: "New", genres: ["Racing", "Sports"], players: [.single, .multiplayer],
+                      released: day.addingTimeInterval(86_400), rating: 3.0),
+            StoreItem(id: "9N0000000003", title: "Unknown", genres: ["Shooter"], players: [.coop]),
+        ]
+        func titles(_ filter: StoreFilter) -> [String] { StoreCatalog.browse(items, query: "", filter: filter).map(\.title) }
+        XCTAssertEqual(titles(StoreFilter(genre: "Racing")), ["Old", "New"])
+        XCTAssertEqual(titles(StoreFilter(players: .multiplayer)), ["New"])
+        XCTAssertEqual(titles(StoreFilter(genre: "Racing", players: .coop)), [])
+        XCTAssertEqual(titles(StoreFilter(sort: .newest)), ["New", "Old", "Unknown"], "Games without a date go last.")
+        XCTAssertEqual(titles(StoreFilter(sort: .rating)), ["Old", "New", "Unknown"], "Games without a rating go last.")
+        XCTAssertEqual(StoreCatalog.genres(in: items), ["Racing", "Shooter", "Sports"], "The most common first, then A to Z.")
+        XCTAssertEqual(StorePlayers.from(["SinglePlayer", "XblLocalCoop", "XblOnlineMultiPlayer"]), [.single, .coop, .multiplayer])
+        XCTAssertEqual(StorePlayers.from(["XblCloudSaves"]), [])
+    }
+
+    @MainActor
+    func testTheFilterBarSitsBetweenTheSearchAndTheGrid() {
+        let model = AppModel()
+        let items = (0..<8).map {
+            StoreItem(id: "9N000000000\($0)", title: "Game \($0)", gamePass: true,
+                      genres: [$0 < 3 ? "Racing" : "Puzzle"], players: $0 == 7 ? [.coop] : [.single])
+        }
+        model.storeRows = [StoreRow(id: "all", title: "All", items: items)]
+        model.storeIndex = [0]
+        model.openStoreBrowse(model.storeRows[0])
+        model.moveStore(.up)
+        XCTAssertEqual(model.storeFocus, .filters, "Up from the first row of games moves onto the filters.")
+        model.confirmStore()
+        XCTAssertEqual(model.storeFilterMenu, 0, "A opens the Genre dropdown.")
+        XCTAssertEqual(model.storeFilterOptions(0), ["Any genre", "Puzzle", "Racing"], "The most common genre first.")
+        model.moveStore(.down)
+        model.confirmStore()
+        XCTAssertNil(model.storeFilterMenu)
+        XCTAssertEqual(model.storeFilter.genre, "Puzzle")
+        XCTAssertEqual(model.storeResults.count, 5)
+        model.openStoreFilter(0)
+        model.moveStore(.up)
+        model.confirmStore()
+        XCTAssertNil(model.storeFilter.genre, "Any genre is the first option.")
+        model.moveStore(.right)
+        model.confirmStore()
+        model.moveStore(.down)
+        model.confirmStore()
+        XCTAssertEqual(model.storeFilter.players, .single)
+        XCTAssertEqual(model.storeResults.count, 7)
+        model.openStoreFilter(2)
+        model.account = .ready
+        model.stack = [.home, .store]
+        model.back()
+        XCTAssertNil(model.storeFilterMenu, "B closes the dropdown, not the page.")
+        XCTAssertNotNil(model.storeBrowse)
+        model.moveStore(.down)
+        XCTAssertEqual(model.storeFocus, .results)
+        model.moveStore(.up)
+        model.moveStore(.up)
+        XCTAssertEqual(model.storeFocus, .search)
+        model.closeStoreBrowse()
+        XCTAssertEqual(model.storeFilter, StoreFilter(), "Leaving the page resets the filters.")
     }
 
     @MainActor
@@ -154,6 +218,10 @@ final class SocialStoreTests: XCTestCase {
         XCTAssertEqual(details.developer, "DoubleBee")
         XCTAssertEqual(details.features, ["Single player", "Cloud saves"], "In the order of featureNames; unknown names drop.")
         XCTAssertEqual(details.media.count, 3)
+        let product = try XCTUnwrap(((try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])?["Products"] as? [[String: Any]])?.first)
+        XCTAssertEqual(Catalog.genres(product), ["Simulation", "Family & kids"])
+        XCTAssertEqual(StorePlayers.from(Catalog.attributes(product)), [.single])
+        XCTAssertEqual(Catalog.rating(product).average, 3.9)
         XCTAssertNil(try Catalog.details(from: Data(#"{"Products":[]}"#.utf8)))
     }
 

@@ -148,6 +148,7 @@ extension AppModel {
         storeSearchTask?.cancel()
         let query = text.trimmingCharacters(in: .whitespaces)
         guard query.count >= 2 else {
+            storeSearchItems = []
             storeResults = []
             storeSearchState = .idle
             return
@@ -161,7 +162,8 @@ extension AppModel {
             do {
                 let items = try await catalog.items(catalog.search(query))
                 guard !Task.isCancelled, storeSearch.trimmingCharacters(in: .whitespaces) == query else { return }
-                storeResults = items
+                storeSearchItems = items
+                filterStoreBrowse()
                 for item in items { storeItems[item.id] = item }
                 storeSearchState = .ready
             } catch {
@@ -172,10 +174,23 @@ extension AppModel {
     }
 
     func moveStore(_ d: Direction) {
+        if storeFilterMenu != nil {
+            let last = storeFilterOptions(storeFilterIndex).count - 1
+            if d == .up { storeFilterOption = max(0, storeFilterOption - 1) }
+            if d == .down { storeFilterOption = min(last, storeFilterOption + 1) }
+            return
+        }
         switch storeFocus {
         case .search:
             if d == .down {
-                if showsStoreResults { if !storeResults.isEmpty { storeFocus = .results } } else if !storeRows.isEmpty { storeFocus = .rows }
+                if showsStoreResults { storeFocus = .filters } else if !storeRows.isEmpty { storeFocus = .rows }
+            }
+        case .filters:
+            switch d {
+            case .up: storeFocus = .search
+            case .down: if !storeResults.isEmpty { storeFocus = .results }
+            case .left: storeFilterIndex = max(0, storeFilterIndex - 1)
+            case .right: storeFilterIndex = min(2, storeFilterIndex + 1)
             }
         case .rows:
             guard !storeRows.isEmpty else { if d == .up { storeFocus = .search }; return }
@@ -194,7 +209,7 @@ extension AppModel {
             switch d {
             case .left: if storeResultIndex % c > 0 { storeResultIndex -= 1 }
             case .right: if storeResultIndex % c < c - 1, storeResultIndex + 1 < n { storeResultIndex += 1 }
-            case .up: if storeResultIndex - c >= 0 { storeResultIndex -= c } else { storeFocus = .search }
+            case .up: if storeResultIndex - c >= 0 { storeResultIndex -= c } else { storeFocus = .filters }
             case .down: if n > 0 { storeResultIndex = min(n - 1, storeResultIndex + c) }
             }
         }
@@ -204,6 +219,8 @@ extension AppModel {
         switch storeFocus {
         case .search:
             if showsStoreResults { if !storeResults.isEmpty { storeFocus = .results } } else { storeFocus = .rows }
+        case .filters:
+            if storeFilterMenu != nil { pickStoreFilter(storeFilterOption) } else { openStoreFilter(storeFilterIndex) }
         case .rows:
             guard storeRow < storeRows.count else { return }
             let row = storeRows[storeRow], index = storeIndex[storeRow]
@@ -297,6 +314,8 @@ extension AppModel {
         storeBrowse = row
         storeBrowseItems = row.items
         storeSearch = ""
+        storeFilter = StoreFilter()
+        storeFilterMenu = nil
         storeResultIndex = 0
         storeFocus = .results
         filterStoreBrowse()
@@ -329,14 +348,74 @@ extension AppModel {
         storeBrowseItems = []
         storeSearch = ""
         storeResults = []
+        storeSearchItems = []
+        storeFilter = StoreFilter()
+        storeFilterMenu = nil
         storeResultIndex = 0
         storeSearchState = .idle
         storeFocus = .rows
     }
 
+    /// The games of the result grid before the filters: the "See all" page, or the search.
+    var storeUnfiltered: [StoreItem] { storeBrowse != nil ? storeBrowseItems : storeSearchItems }
+
+    /// On a "See all" page the search text filters the page too.
     func filterStoreBrowse() {
-        storeResults = StoreCatalog.browse(storeBrowseItems, query: storeSearch, alphabetical: storeBrowseAlphabetical)
+        storeResults = StoreCatalog.browse(storeUnfiltered, query: storeBrowse != nil ? storeSearch : "", filter: storeFilter)
         storeResultIndex = min(storeResultIndex, max(0, storeResults.count - 1))
+    }
+
+    /// The options of filter `index` (0 Genre, 1 Players, 2 Sort), and the chosen one.
+    func storeFilterOptions(_ index: Int) -> [String] {
+        switch index {
+        case 0: ["Any genre"] + StoreCatalog.genres(in: storeUnfiltered)
+        case 1: ["Any players"] + StorePlayers.allCases.map(\.title)
+        default: StoreSort.allCases.map { $0.title(search: storeBrowse == nil) }
+        }
+    }
+
+    func storeFilterChoice(_ index: Int) -> Int {
+        switch index {
+        case 0: storeFilter.genre.flatMap { StoreCatalog.genres(in: storeUnfiltered).firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        case 1: storeFilter.players.flatMap { StorePlayers.allCases.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        default: StoreSort.allCases.firstIndex(of: storeFilter.sort)!
+        }
+    }
+
+    func openStoreFilter(_ index: Int) {
+        storeFocus = .filters
+        storeFilterIndex = index
+        storeFilterOption = storeFilterChoice(index)
+        storeFilterMenu = index
+    }
+
+    /// Chooses option `option` of the open dropdown and closes it.
+    func pickStoreFilter(_ option: Int) {
+        guard let menu = storeFilterMenu else { return }
+        storeFilterMenu = nil
+        switch menu {
+        case 0:
+            let genres = StoreCatalog.genres(in: storeUnfiltered)
+            storeFilter.genre = option > 0 && option <= genres.count ? genres[option - 1] : nil
+        case 1:
+            storeFilter.players = option > 0 && option <= StorePlayers.allCases.count ? StorePlayers.allCases[option - 1] : nil
+        default:
+            if StoreSort.allCases.indices.contains(option) { storeFilter.sort = StoreSort.allCases[option] }
+        }
+        storeResultIndex = 0
+        filterStoreBrowse()
+    }
+
+    /// X on a result grid: the next sort order.
+    func nextStoreSort() {
+        let all = StoreSort.allCases
+        storeFilter.sort = all[(all.firstIndex(of: storeFilter.sort)! + 1) % all.count]
+        storeResultIndex = 0
+        filterStoreBrowse()
+    }
+
+    func tapStoreFilter(_ index: Int) {
+        if storeFilterMenu == index { storeFilterMenu = nil } else { openStoreFilter(index) }
     }
 
     func tapStoreSearch() { storeFocus = .search }

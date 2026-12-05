@@ -40,7 +40,7 @@ enum LoadState: Equatable {
 }
 
 enum StoreFocus {
-    case search, rows, results
+    case search, rows, filters, results
 }
 
 enum LibraryFocus {
@@ -180,7 +180,14 @@ final class AppModel: ObservableObject {
     @Published var storeItemIndex = 0
     /// The row whose "See all" page is open. The page uses the search result grid.
     @Published var storeBrowse: StoreRow?
-    @Published var storeBrowseAlphabetical = false
+    /// The Genre, Players and Sort filters of the result grid, and the focused one.
+    @Published var storeFilter = StoreFilter()
+    @Published var storeFilterIndex = 0
+    /// The open filter dropdown (0 Genre, 1 Players, 2 Sort), and its focused option.
+    @Published var storeFilterMenu: Int?
+    @Published var storeFilterOption = 0
+    /// The games a search found, before the filters.
+    var storeSearchItems: [StoreItem] = []
     var storeBrowseItems: [StoreItem] = []
     /// The details of each Store page, by product ID.
     @Published var storeDetails: [String: StoreDetails] = [:]
@@ -1295,6 +1302,11 @@ final class AppModel: ObservableObject {
             settingsFocus = .categories
             return
         }
+        // B in a filter dropdown closes it.
+        if screen == .store, storeFilterMenu != nil {
+            storeFilterMenu = nil
+            return
+        }
         // B on a "See all" page goes back to the Store rows.
         if screen == .store, storeBrowse != nil {
             closeStoreBrowse()
@@ -1373,9 +1385,8 @@ final class AppModel: ObservableObject {
             Task { await loadInbox(notify: false) }
         case .friends where friendCard == nil:
             Task { await loadFriends(force: true) }
-        case .store where !isTyping && storeBrowse != nil:
-            storeBrowseAlphabetical.toggle()
-            filterStoreBrowse()
+        case .store where !isTyping && showsStoreResults:
+            nextStoreSort()
         case .store where !isTyping:
             Task { await loadStore(force: true) }
         case .achievements:
