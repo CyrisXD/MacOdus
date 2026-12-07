@@ -94,6 +94,9 @@ final class GameLauncher {
         guard var exe = GameConfig.executable(in: folder) else {
             return finish(id, "MicrosoftGame.Config of \(title) names no executable.")
         }
+        // DOOM: The Dark Ages test branch: IODUS_EXE_OVERRIDE starts another executable of the game,
+        // e.g. DOOMTheDarkAges.exe instead of idTechLauncher.exe.
+        if let override = ProcessInfo.processInfo.environment["IODUS_EXE_OVERRIDE"] { exe = override }
         var gameEnvironment: [String: String] = [:]
         if let target = GameConfig.easyAntiCheatTarget(in: folder, exe: exe) {
             // Only with the player's opt-in for this game. Easy Anti-Cheat itself cannot run on a Mac.
@@ -167,6 +170,10 @@ final class GameLauncher {
                 if let display = Displays.find(options.display) {
                     gameArguments += Displays.unityArguments(display, retina: options.retina)
                 }
+            }
+            // DOOM: The Dark Ages test branch: IODUS_GAME_ARGS adds game arguments, e.g. "+com_skipIntroVideo 1".
+            if let extra = ProcessInfo.processInfo.environment["IODUS_GAME_ARGS"] {
+                gameArguments += extra.split(separator: " ").map(String.init)
             }
             try startGame(id: id, title: title, folder: folder, exe: exe, cli: cli, bridge: bridge,
                           gameArguments: gameArguments, gameEnvironment: gameEnvironment,
